@@ -18,12 +18,14 @@ import {
   LEVEL_HEAL,
   levelOf,
   maxHp,
+  MOOD_XP,
   passives,
   PERFECT_GOLD,
   POTION_HP,
   QUEST_XP,
   rankOf,
   STAT_IDS,
+  TAGS,
   zeroStats,
 } from './rules.js';
 
@@ -66,7 +68,10 @@ export function newState(today) {
     days: {},
     log: [],
     ach: {},
-    count: { done: 0, day: 0, week: 0, month: 0, year: 0, bonus: 0, goal: 0, gold: 0, ko: 0, buy: 0, early: 0, ny: 0, all4: 0, chest: 0 },
+    count: { done: 0, day: 0, week: 0, month: 0, year: 0, bonus: 0, goal: 0, gold: 0, ko: 0, buy: 0, early: 0, ny: 0, all4: 0, chest: 0, mood: 0 },
+    mood: {},
+    tags: [...TAGS],
+    eased: null,
     ko: null,
     bonus: null,
     seen: [],
@@ -86,8 +91,8 @@ export function normalize(raw, today) {
   const base = newState(today);
   const s = { ...base, ...raw, v: VERSION };
   for (const k of ['sx', 'pts', 'bag', 'count', 'set']) s[k] = { ...base[k], ...raw[k] };
-  for (const k of ['quests', 'goals', 'rewards', 'log', 'seen']) if (!Array.isArray(s[k])) s[k] = [];
-  for (const k of ['rec', 'days', 'ach']) if (!s[k] || typeof s[k] !== 'object') s[k] = {};
+  for (const k of ['quests', 'goals', 'rewards', 'log', 'seen', 'tags']) if (!Array.isArray(s[k])) s[k] = [];
+  for (const k of ['rec', 'days', 'ach', 'mood']) if (!s[k] || typeof s[k] !== 'object') s[k] = {};
   s.quests = s.quests.map((q) => ({ days: [], unit: '', step: 1, target: 1, amt: 1, goal: null, note: '', off: false, ...q }));
   return s;
 }
@@ -299,6 +304,40 @@ export function toggleBonus(s, t) {
   ev.unshift({ k: 'done', xp: b.gain.xp, gold: b.gain.gold });
   return celebrate(s, t, ev);
 }
+
+/* ------------------------------------------------------- journal d'humeur */
+
+/** Note la journée `t.day`, ou la corrige. La récompense n'est donnée qu'une fois. */
+export function setMood(s, { v, tags, note }, t) {
+  const ev = [];
+  const old = s.mood[t.day];
+  const entry = { v, tags: tags ?? old?.tags ?? [], note: note ?? old?.note ?? '', gain: old?.gain };
+  if (!old) {
+    entry.gain = award(s, t, { base: MOOD_XP, stat: 'sag', heal: healOf('day', 1) }, ev);
+    s.count.mood++;
+    log(s, t, 'mood', { d: t.day, xp: entry.gain.xp });
+    ev.unshift({ k: 'mood', xp: entry.gain.xp });
+  }
+  s.mood[t.day] = entry;
+  return celebrate(s, t, ev);
+}
+
+export function removeMood(s, day) {
+  const m = s.mood[day];
+  if (!m) return;
+  if (m.gain) revoke(s, m.gain);
+  s.count.mood--;
+  s.log = s.log.filter((l) => !(l.k === 'mood' && l.d === day));
+  delete s.mood[day];
+}
+
+export function addTag(s, name) {
+  const tag = name.trim();
+  if (tag && !s.tags.some((x) => x.toLowerCase() === tag.toLowerCase())) s.tags.push(tag);
+}
+
+/** Retire l'étiquette de la liste. Les journées déjà notées la gardent. */
+export const removeTag = (s, tag) => void (s.tags = s.tags.filter((x) => x !== tag));
 
 /* --------------------------------------------------------- coffre du jour */
 

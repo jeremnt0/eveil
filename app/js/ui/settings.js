@@ -66,7 +66,7 @@ export function SettingsSheet({ s }) {
 
       <h3>Ta progression</h3>
       <p class="hint">
-        Elle reste sur cet appareil et n’est envoyée nulle part. ${s.saved ? `Dernière sauvegarde le ${fullDay(s.saved)}.` : 'Aucune sauvegarde pour l’instant.'}
+        Elle reste sur cet appareil et n’est envoyée nulle part. Le fichier de sauvegarde contient aussi ton journal d’humeur : garde-le pour toi. ${s.saved ? `Dernière sauvegarde le ${fullDay(s.saved)}.` : 'Aucune sauvegarde pour l’instant.'}
       </p>
       <div class="btns left">
         <button type="button" class="btn main" onClick=${() => backup(s)}><${Icon} name="download" /> Sauvegarder</button>
@@ -162,6 +162,8 @@ export const RulesSheet = () => html`
     <p>À 0 PV, tu ne perds pas de niveau : une quête de rattrapage te relève avec la moitié de tes PV.</p>
     <h3>Le rapport du matin</h3>
     <p>Tu as oublié de cocher hier soir ? Le lendemain, le Système te laisse rattraper l’oubli avant de compter les PV. C’est aussi là que se valident les défis de sommeil.</p>
+    <h3>Le journal d’humeur</h3>
+    <p>Noter sa journée rapporte 10 XP en Sagesse, que l’humeur soit bonne ou mauvaise. À partir de 10 jours, le Bilan compare tes journées et montre ce qui te fait du bien. Personne d’autre que toi ne peut le lire.</p>
     <h3>La série</h3>
     <p>Chaque journée parfaite d’affilée ajoute 1 % d’XP. Un bouclier protège ta série une fois, tout seul.</p>
     <h3>Les étages d’un objectif</h3>

@@ -46,6 +46,10 @@ export const ACHIEVEMENTS = [
   { id: 'g5', name: 'Cinq donjons', desc: 'Terminer 5 objectifs', gold: 200, title: 'Fléau des donjons', get: count('goal', 5) },
   { id: 'g12', name: 'Un an de conquêtes', desc: 'Terminer 12 objectifs', gold: 500, title: 'Conquête éternelle', get: count('goal', 12) },
 
+  { id: 'h7', name: 'Introspection', desc: 'Noter ton humeur 7 jours', gold: 40, get: count('mood', 7) },
+  { id: 'h30', name: 'Carnet de bord', desc: 'Noter ton humeur 30 jours', gold: 120, title: 'Regard lucide', get: count('mood', 30) },
+  { id: 'h100', name: 'Cent pages', desc: 'Noter ton humeur 100 jours', gold: 300, title: 'Mémoire vive', get: count('mood', 100) },
+
   { id: 'b5', name: 'Curiosité', desc: 'Réussir 5 quêtes surprises', gold: 40, get: count('bonus', 5) },
   { id: 'b30', name: 'Goût du risque', desc: 'Réussir 30 quêtes surprises', gold: 150, title: 'Tête brûlée', get: count('bonus', 30) },
   { id: 'e10', name: 'Avant tout le monde', desc: 'Réussir 10 défis avant 8 h du matin', gold: 60, title: 'Première lueur', get: count('early', 10) },

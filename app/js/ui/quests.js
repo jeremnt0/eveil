@@ -10,6 +10,7 @@ import { useRef, useState } from '../lib/preact.js';
 import { act } from '../store.js';
 import { Icon } from './icons.js';
 import { Bar, Empty, Fen, nf, percent, plural, Seg, Sheet, Stat } from './kit.js';
+import { MoodCard } from './mood.js';
 import { Notices } from './notices.js';
 import { closeSheet, openSheet, present, scene, toast } from './stage.js';
 
@@ -120,7 +121,7 @@ export function Quests({ s, today, now }) {
       </div>
     <//>
 
-    ${cad === 'day' && html`<${Bonus} s=${s} today=${today} />`}
+    ${cad === 'day' && html`<${MoodCard} s=${s} today=${today} /><${Bonus} s=${s} today=${today} />`}
 
     <${Group} title="Bientôt" list=${later} open=${!due.length} note=${(q) => `Commence ${q.start === addDays(today, 1) ? 'demain' : `le ${midDay(q.start)}`}`} />
     <${Group} title="Pas prévus aujourd’hui" list=${rest} note=${(q) => daysText(q.days)} />

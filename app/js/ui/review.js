@@ -1,4 +1,4 @@
-// Onglet Bilan : ce que disent les chiffres, puis le journal.
+// Onglet Bilan : ce que disent les chiffres, l'humeur, puis l'historique.
 
 import { achievement } from '../engine/achievements.js';
 import { heat, previousTotals, records, spanRange, SPANS, totals, weekdays, xpBars } from '../engine/analytics.js';
@@ -7,7 +7,8 @@ import { questRate } from '../engine/queries.js';
 import { CADENCES, ITEMS, STAT_IDS, STATS } from '../engine/rules.js';
 import { html } from '../html.js';
 import { useState } from '../lib/preact.js';
-import { Empty, Fen, nf, percent, plural, Seg, Stat } from './kit.js';
+import { Empty, Fen, nf, percent, plural, Seg, Stat, useCursor } from './kit.js';
+import { MoodReview } from './mood.js';
 import { openSheet } from './stage.js';
 
 export function Review({ s, today }) {
@@ -31,6 +32,8 @@ export function Review({ s, today }) {
       <${XpChart} key=${span} bars=${xpBars(s, span, today)} unit=${SPANS[span].unit} />
     <//>
 
+    <${MoodReview} s=${s} span=${span} from=${from} to=${to} today=${today} />
+
     <${Fen} title="Régularité">
       <${Heat} s=${s} today=${today} />
       <${Weekdays} data=${weekdays(s, from, to, today)} label=${SPANS[span].label} />
@@ -42,7 +45,7 @@ export function Review({ s, today }) {
     <//>
 
     <${Records} s=${s} today=${today} />
-    <${Journal} s=${s} />
+    <${History} s=${s} />
   `;
 }
 
@@ -74,28 +77,16 @@ function scale(max) {
 }
 
 function XpChart({ bars, unit }) {
-  const [sel, setSel] = useState(bars.length - 1);
-  const b = bars[sel];
   const { top, ticks } = scale(Math.max(...bars.map((x) => x.xp)));
   const W = 340;
   const H = 150;
   const pad = { l: 34, r: 14, t: 8, b: 20 };
-  const slot = (W - pad.l - pad.r) / bars.length;
+  const { sel, slot, on } = useCursor(bars.length, W, pad);
+  const b = bars[sel];
   const w = Math.min(22, Math.max(4, slot - (slot > 14 ? 6 : 2)));
   const y = (v) => pad.t + (H - pad.t - pad.b) * (1 - v / top);
   const base = H - pad.b;
   const every = Math.ceil(bars.length / 7);
-  const find = (e) => {
-    const box = e.currentTarget.getBoundingClientRect();
-    const x = ((e.clientX - box.left) / box.width) * W - pad.l;
-    setSel(Math.max(0, Math.min(bars.length - 1, Math.floor(x / slot))));
-  };
-  const key = (e) => {
-    const move = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
-    if (!move) return;
-    e.preventDefault();
-    setSel((i) => Math.max(0, Math.min(bars.length - 1, i + move)));
-  };
   // barre : coins arrondis en haut, posée sur la ligne de base
   const bar = (x, v) => {
     const h = base - y(v);
@@ -108,7 +99,7 @@ function XpChart({ bars, unit }) {
         <span>XP par ${{ day: 'jour', week: 'semaine', month: 'mois' }[unit]}</span>
         <output aria-live="polite"><b>${nf(b.xp)} XP</b> ${b.long}, ${plural(b.n, 'défi réussi', 'défis réussis')}</output>
       </figcaption>
-      <svg viewBox=${`0 0 ${W} ${H}`} role="img" tabindex="0" aria-label="XP gagnée. Flèches gauche et droite pour parcourir." onPointerDown=${find} onPointerMove=${find} onKeyDown=${key}>
+      <svg viewBox=${`0 0 ${W} ${H}`} role="img" aria-label="XP gagnée. Flèches gauche et droite pour parcourir." ...${on}>
         ${ticks.map((t) => html`<g key=${t}><path class="grid" d=${`M${pad.l} ${y(t)}H${W - pad.r}`} /><text class="dim num" x=${pad.l - 6} y=${y(t) + 4} text-anchor="end">${nf(t)}</text></g>`)}
         <path class="axis" d=${`M${pad.l} ${base}H${W - pad.r}`} />
         ${bars.map((x, i) => html`<path key=${x.key} class=${`bar-x ${i === sel ? 'on' : ''}`} d=${x.xp ? bar(pad.l + i * slot + (slot - w) / 2, x.xp) : ''} />`)}
@@ -211,7 +202,7 @@ function Solid({ s }) {
   `;
 }
 
-/* ------------------------------------------------------ records, journal */
+/* --------------------------------------------------- records, historique */
 
 function Records({ s, today }) {
   const r = records(s, today);
@@ -237,6 +228,7 @@ const LINES = {
   goal: (l) => [`Objectif terminé : ${l.title}`],
   miss: (l) => [l.n > 1 ? `${l.n} défis ${CADENCES[l.cad].adj}s ratés` : `1 défi ${CADENCES[l.cad].adj} raté`, l.hp ? `−${l.hp} PV` : ''],
   shield: () => ['Le bouclier a protégé ta série'],
+  mood: (l) => ['Journal d’humeur complété', `+${l.xp} XP`],
   chest: (l) => [`Coffre du jour${l.item ? ` : ${ITEMS[l.item].name}` : ''}`, `+${l.gold} or`],
   up: (l) => [`Rattrapage accompli : ${l.title}`],
   item: (l) => [`Acheté : ${ITEMS[l.id].name}`, `−${l.gold} or`],
@@ -244,7 +236,7 @@ const LINES = {
   buy: (l) => [`Récompense : ${l.title}`, `−${l.gold} or`],
 };
 
-function Journal({ s }) {
+function History({ s }) {
   const [max, setMax] = useState(20);
   const days = [];
   for (const l of s.log.slice(0, max)) {
@@ -253,7 +245,7 @@ function Journal({ s }) {
     days[days.length - 1].list.push(l);
   }
   return html`
-    <${Fen} title="Journal">
+    <${Fen} title="Historique">
       ${!days.length && html`<${Empty}><p>Tes exploits s’écriront ici.</p><//>`}
       ${days.map(
         ({ d, list }, i) => html`<div key=${d + i} class="log">

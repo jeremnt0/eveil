@@ -151,6 +151,14 @@ export function goalPace(g, today) {
   return { left, ideal, state, need };
 }
 
+/* ------------------------------------------------------- journal d'humeur */
+
+/** Semaine difficile : au moins 4 jours notés sur 7, à 2 sur 5 ou moins en moyenne. */
+export function hardWeek(s, today) {
+  const list = Object.keys(s.mood).filter((d) => d > addDays(today, -7) && d <= today).map((d) => s.mood[d].v);
+  return list.length >= 4 && list.reduce((a, b) => a + b, 0) / list.length <= 2;
+}
+
 /* ----------------------------------------------------------- personnage */
 
 export const pointsSpent = (s) => STAT_IDS.reduce((n, id) => n + s.pts[id], 0);

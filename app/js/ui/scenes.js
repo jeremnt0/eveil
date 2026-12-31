@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from '../lib/preact.js';
 import { act, clock, keepCopy } from '../store.js';
 import { Icon } from './icons.js';
 import { nf, plural } from './kit.js';
+import { MoodPick, noteMood } from './mood.js';
 import { Row } from './quests.js';
 import { Badge } from './status.js';
 import { closeSheet, getTab, go, nextScene, present, toast } from './stage.js';
@@ -118,6 +119,7 @@ const ENDED = { week: 'Semaine terminée', month: 'Mois terminé', year: 'Année
 export function Report({ s, today, report }) {
   // La liste est figée à l'ouverture : un défi coché reste visible, coché.
   const [items] = useState(report.items);
+  const [askMood] = useState(!s.mood[report.yesterday] && report.yesterday >= s.created);
   const start = () => {
     closeSheet();
     if (getTab() === 'quetes') scrollTo(0, 0);
@@ -150,6 +152,11 @@ export function Report({ s, today, report }) {
           `
         )}
       </div>
+      ${askMood &&
+      html`<div class="report-mood">
+        <h3>Et ton humeur, hier ?</h3>
+        <${MoodPick} value=${s.mood[report.yesterday]?.v} label="Ton humeur hier" onPick=${noteMood(report.yesterday)} />
+      </div>`}
       <p class=${`stakes ${preview.dmg ? 'risk' : 'ok'}`}>
         ${preview.dmg
           ? `Il en reste ${left.length} : −${preview.dmg} PV${preview.ko ? ', tu tombes à 0' : ''}.`

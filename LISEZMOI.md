@@ -1,6 +1,6 @@
 # Éveil
 
-Une appli de développement personnel en façon de jeu de rôle : défis du jour, de la semaine, du mois et de l'année, objectifs, stats, niveaux et rangs de E à S.
+Une appli de développement personnel en façon de jeu de rôle : défis du jour, de la semaine, du mois et de l'année, objectifs, stats, niveaux, rangs de E à S, et un journal d'humeur privé.
 
 Elle s'installe sur le téléphone, marche sans connexion, et ta progression reste sur ton appareil.
 
@@ -25,14 +25,14 @@ Ouvre https://jeremnt0.github.io/eveil/ sur le téléphone.
 
 ## Garder ta progression
 
-Elle n'existe que sur ton téléphone. Dans Réglages, « Sauvegarder » crée un fichier à ranger ailleurs (Drive, mail, PC), et « Restaurer » le relit, par exemple sur un nouveau téléphone.
+Elle n'existe que sur ton téléphone. Dans Réglages, « Sauvegarder » crée un fichier à ranger ailleurs (Drive, mail, PC), et « Restaurer » le relit, par exemple sur un nouveau téléphone. Ce fichier contient aussi le journal d'humeur : ne le partage pas.
 
 ## La modifier
 
 | Je veux… | Fichier |
 | --- | --- |
 | Ajouter des défis à la bibliothèque, des quêtes surprises, des récompenses | `app/js/data/library.js` |
-| Changer l'XP, les PV perdus, les niveaux, les prix | `app/js/engine/rules.js` |
+| Changer l'XP, les PV perdus, les niveaux, les prix, les étiquettes du journal | `app/js/engine/rules.js` |
 | Changer les succès et les titres | `app/js/engine/achievements.js` |
 | Changer les couleurs et l'apparence | `app/css/style.css` (les couleurs sont tout en haut) |
 

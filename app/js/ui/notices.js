@@ -1,6 +1,7 @@
-// Un seul bandeau à la fois en haut des quêtes : stockage bloqué, installation, sauvegarde.
+// Un seul bandeau à la fois en haut des quêtes : stockage bloqué, repos, semaine dure, installation, sauvegarde.
 
 import { daysBetween } from '../engine/dates.js';
+import { hardWeek } from '../engine/queries.js';
 import { html } from '../html.js';
 import { useState } from '../lib/preact.js';
 import { canInstall, exportGame, install, installed, isApple } from '../phone.js';
@@ -18,13 +19,13 @@ const wasDismissed = () => {
   }
 };
 
-const Notice = ({ icon, children, action, onAction, onLater }) => html`
+const Notice = ({ icon, children, action, onAction, onLater, later = 'Plus tard' }) => html`
   <aside class="notice">
     <${Icon} name=${icon} />
     <p>${children}</p>
     <div>
       <button type="button" class="link" onClick=${onAction}>${action}</button>
-      ${onLater && html`<button type="button" class="link dim" onClick=${onLater}>Plus tard</button>`}
+      ${onLater && html`<button type="button" class="link dim" onClick=${onLater}>${later}</button>`}
     </div>
   </aside>
 `;
@@ -50,6 +51,23 @@ export function Notices({ s, today }) {
   if (storageBroken()) {
     return html`<${Notice} icon="info" action="Que faire ?" onAction=${() => openSheet('storage')}>
       Ce navigateur refuse d’enregistrer ta progression.
+    <//>`;
+  }
+  if (s.rest) {
+    return html`<${Notice} icon="moon" action="Reprendre" onAction=${() => act((d) => void (d.rest = false))}>
+      Mode repos : aucun PV perdu, tes séries sont gelées. Prends le temps qu’il faut.
+    <//>`;
+  }
+  if (hardWeek(s, today) && (!s.eased || daysBetween(s.eased, today) >= 7)) {
+    const rest = () => {
+      act((d) => {
+        d.rest = true;
+        d.eased = today;
+      });
+      toast({ icon: 'moon', title: 'Mode repos activé', text: 'Tes défis t’attendront. Tu reprends quand tu veux.' });
+    };
+    return html`<${Notice} icon="moon" action="Passer en repos" onAction=${rest} later="Ça ira" onLater=${() => act((d) => void (d.eased = today))}>
+      La semaine a l’air dure. En mode repos, tu ne perds plus de PV et tes séries sont gelées. Si ça dure, parles-en à quelqu’un de confiance ou à un médecin.
     <//>`;
   }
   if (!installed() && !hidden && (canInstall() || isApple())) {

@@ -3,9 +3,10 @@ import { test } from 'node:test';
 
 import { LIBRARY, RECOVERIES, SURPRISES } from '../app/js/data/library.js';
 import { ACHIEVEMENTS, titleOf } from '../app/js/engine/achievements.js';
-import { heat, records, spanRange, totals, weekdays, xpBars } from '../app/js/engine/analytics.js';
+import { heat, moodAverage, moodPoints, records, spanRange, totals, weekdays, xpBars } from '../app/js/engine/analytics.js';
 import * as D from '../app/js/engine/dates.js';
 import * as E from '../app/js/engine/engine.js';
+import { insights } from '../app/js/engine/insights.js';
 import * as Q from '../app/js/engine/queries.js';
 import * as R from '../app/js/engine/rules.js';
 
@@ -566,4 +567,114 @@ test('une année simulée : équilibre, poids de la sauvegarde, bilan cohérent'
   assert.ok(rows[2].KO <= 2, 'à 90 % on ne tombe presque jamais');
   assert.ok(rows[0].KO >= 3, 'à 50 % les PV comptent vraiment');
   assert.ok(rows.every((r) => r.Ko < 400));
+});
+
+/* ------------------------------------------------------ journal d'humeur */
+
+test('humeur : même récompense quelle que soit l’humeur, une seule fois, annulable', () => {
+  const t = at('2026-03-02');
+  const gains = [1, 3, 5].map((v) => {
+    const s = game();
+    E.setMood(s, { v }, t);
+    return s.mood[t.day].gain.xp;
+  });
+  assert.deepEqual(gains, [10, 10, 10]);
+
+  const s = game();
+  for (const a of ACHIEVEMENTS) s.ach[a.id] = 1;
+  s.hp = 50;
+  E.setMood(s, { v: 2 }, t);
+  assert.equal(s.hp, 53, 'prendre soin de soi rend quelques PV, même un mauvais jour');
+  E.setMood(s, { v: 4, tags: ['Pris l’air'], note: 'Balade' }, t);
+  assert.equal(s.xp, 10);
+  assert.equal(s.count.mood, 1);
+  E.setMood(s, { v: 5 }, t);
+  assert.deepEqual([s.mood[t.day].v, s.mood[t.day].tags, s.mood[t.day].note], [5, ['Pris l’air'], 'Balade'], 'changer l’humeur garde la note');
+  E.removeMood(s, t.day);
+  assert.deepEqual([s.xp, s.gold, s.hp, s.count.mood, s.log.length, Object.keys(s.mood).length], [0, 0, 50, 0, 0, 0]);
+});
+
+test('une partie d’avant le journal se charge sans rien perdre', () => {
+  const s = game();
+  const q = daily(s, at('2026-03-02'));
+  E.setProgress(s, q.id, '2026-03-02', 1, at('2026-03-02'));
+  const old = JSON.parse(JSON.stringify(s));
+  delete old.mood;
+  delete old.tags;
+  delete old.eased;
+  delete old.count.mood;
+  const next = E.normalize(old, '2026-03-05');
+  assert.deepEqual(next.mood, {});
+  assert.equal(next.tags.length, R.TAGS.length);
+  assert.equal(next.count.mood, 0);
+  for (const k of ['xp', 'gold', 'hp', 'quests', 'rec', 'days', 'ach', 'log', 'lastDay']) assert.deepEqual(next[k], old[k], k);
+  E.setMood(next, { v: 4 }, at('2026-03-02'));
+  assert.equal(next.count.mood, 1);
+});
+
+/** Partie avec deux défis et des humeurs fabriquées : `mood(i, sport, lit)` donne la note du jour. */
+function diary(days, mood, seed = 5, extra = 1) {
+  let rnd = seed;
+  const random = () => ((rnd = (rnd * 16807) % 2147483647) - 1) / 2147483646;
+  const start = '2026-03-01';
+  const s = game(start);
+  const sport = daily(s, at(start), { title: 'Sport' });
+  const bed = daily(s, at(start), { title: 'Au lit tôt' });
+  let slept = false;
+  for (let i = 0; i < days; i++) {
+    const day = D.addDays(start, i);
+    E.startDay(s, at(day));
+    const moved = random() < 0.5;
+    const early = random() < 0.5;
+    if (moved) E.setProgress(s, sport.id, day, 1, at(day));
+    if (early) E.setProgress(s, bed.id, day, 1, at(day));
+    const tags = Array.from({ length: extra }, (_, k) => `Hasard ${k}`).filter(() => random() < 0.4);
+    E.setMood(s, { v: Math.max(1, Math.min(5, Math.round(mood({ moved, slept, noise: random() * 2 - 1 })))), tags }, at(day));
+    slept = early;
+  }
+  return { s, today: D.addDays(start, days - 1) };
+}
+
+test('ce qui fait du bien : attend assez de jours, trouve le vrai effet, même le lendemain', () => {
+  const few = diary(6, () => 3);
+  assert.equal(insights(few.s, few.today).need, 4);
+
+  const a = diary(40, ({ moved, noise }) => 2.6 + (moved ? 1.4 : 0) + noise * 0.8);
+  const found = insights(a.s, a.today);
+  assert.equal(found.good[0].label, 'Sport');
+  assert.equal(found.good[0].later, false);
+  assert.ok(found.good[0].a > found.good[0].b);
+
+  const b = diary(40, ({ slept, noise }) => 2.6 + (slept ? 1.4 : 0) + noise * 0.8);
+  const late = insights(b.s, b.today);
+  assert.equal(late.good[0].label, 'Au lit tôt');
+  assert.equal(late.good[0].later, true, 'l’effet du coucher se voit le lendemain');
+});
+
+test('ce qui fait du bien : n’invente presque rien quand tout est dû au hasard', () => {
+  for (const extra of [1, 12]) {
+    let wrong = 0;
+    const runs = 150;
+    for (let i = 0; i < runs; i++) {
+      const { s, today } = diary(45, ({ noise }) => 3 + noise * 1.8, 100 + i * 37, extra);
+      const r = insights(s, today);
+      wrong += r.good.length + r.bad.length;
+    }
+    console.log(`     ${extra} étiquette(s) au hasard : ${(wrong / runs).toFixed(2)} fausse piste par bilan`);
+    assert.ok(wrong / runs < 0.45);
+  }
+});
+
+test('courbe d’humeur et semaine difficile', () => {
+  const { s, today } = diary(40, () => 4);
+  assert.equal(moodPoints(s, 7, today).length, 7);
+  assert.ok(moodPoints(s, 7, today).every((p) => p.v === 4));
+  assert.equal(moodPoints(s, 365, today).filter((p) => p.v != null).length, 2);
+  assert.deepEqual(moodAverage(s, '2020-01-01', '2020-02-01'), { avg: null, n: 0 });
+  assert.equal(Q.hardWeek(s, today), false);
+  for (let i = 0; i < 4; i++) s.mood[D.addDays(today, -i)].v = 1;
+  for (let i = 4; i < 7; i++) delete s.mood[D.addDays(today, -i)];
+  assert.equal(Q.hardWeek(s, today), true);
+  delete s.mood[today];
+  assert.equal(Q.hardWeek(s, today), false, 'trois jours ne suffisent pas pour conclure');
 });

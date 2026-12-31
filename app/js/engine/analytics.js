@@ -85,6 +85,24 @@ export function xpBars(s, span, today) {
   return bars;
 }
 
+const average = (list) => (list.length ? list.reduce((a, b) => a + b, 0) / list.length : null);
+
+/** Humeur moyenne entre deux jours, ou null si rien n'est noté. */
+export function moodAverage(s, from, to) {
+  const list = Object.keys(s.mood).filter((d) => d >= from && d <= to);
+  return { avg: average(list.map((d) => s.mood[d].v)), n: list.length };
+}
+
+/** Points de la courbe d'humeur, regroupés comme les barres d'XP. `v` est null si rien n'est noté. */
+export function moodPoints(s, span, today) {
+  return xpBars(s, span, today).map((b) => {
+    if (SPANS[span].unit === 'day') return { key: b.key, short: b.short, long: b.long, v: s.mood[b.key]?.v ?? null, n: s.mood[b.key] ? 1 : 0 };
+    const { start, end } = periodRange(SPANS[span].unit, b.key);
+    const { avg, n } = moodAverage(s, start, end < today ? end : today);
+    return { key: b.key, short: b.short, long: b.long, v: avg, n };
+  });
+}
+
 /** Réussite des défis quotidiens par jour de la semaine, lundi en premier. */
 export function weekdays(s, from, to, today) {
   const out = Array.from({ length: 7 }, () => ({ done: 0, due: 0 }));

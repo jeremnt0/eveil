@@ -23,6 +23,7 @@
     { "src": "captures/bilan.jpg", "sizes": "780x1688", "type": "image/jpeg", "form_factor": "narrow", "label": "Ton bilan" }
   ],
   "shortcuts": [
+    { "name": "Noter mon humeur", "url": "./?humeur", "icons": [{ "src": "icons/icone-192.png", "sizes": "192x192" }] },
     { "name": "Mon statut", "url": "./#statut", "icons": [{ "src": "icons/icone-192.png", "sizes": "192x192" }] },
     { "name": "Mes objectifs", "url": "./#objectifs", "icons": [{ "src": "icons/icone-192.png", "sizes": "192x192" }] }
   ]

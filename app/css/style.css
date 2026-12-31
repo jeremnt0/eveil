@@ -483,6 +483,73 @@ main { display: grid; gap: 26px; grid-template-columns: minmax(0, 1fr); padding:
 .perk { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; padding: 12px 14px; border: 1px solid var(--line); background: rgba(6, 14, 32, 0.5); }
 .perk dd { color: var(--glow); font: 600 20px/1 var(--display); white-space: nowrap; }
 
+/* ------------------------------------------------------ journal d'humeur */
+
+/* échelle à deux pôles : orange pour les jours sans, bleu pour les jours avec, neutre au milieu.
+   Pas de rouge : ici, une mauvaise journée n'est pas une faute. */
+[data-mood='1'] { --mood: #e0793f; }
+[data-mood='2'] { --mood: #b98a6a; }
+[data-mood='3'] { --mood: #8ea9cd; }
+[data-mood='4'] { --mood: #4aa3f0; }
+[data-mood='5'] { --mood: #8fd4ff; }
+.face { flex: none; display: block; }
+.face path { fill: none; stroke: var(--mood); stroke-width: 1.7; stroke-linejoin: round; }
+.face .f-out { fill: rgba(4, 10, 24, 0.6); stroke-width: 1.5; }
+
+.moods { display: grid; grid-template-columns: repeat(5, 1fr); margin: 12px -6px 0; }
+.moods button { display: grid; justify-items: center; gap: 7px; min-width: 0; padding: 9px 0 8px; border: 1px solid transparent; color: var(--mist); font-size: 14px; line-height: 1.15; text-align: center; }
+.moods button:hover { color: var(--ice); }
+.moods .face { transition: transform 0.18s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.moods button:active .face { transform: scale(0.9); }
+.moods [aria-pressed='true'] { border-color: var(--edge); background: rgba(58, 127, 208, 0.24); color: var(--ice); font-weight: 500; }
+.moods [aria-pressed='true'] .face { transform: scale(1.12); }
+
+.mood-done { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 0 4px; }
+.mood-done span { flex: 1; display: grid; }
+.mood-done b { color: var(--ice); font: 600 19px/1.25 var(--display); }
+.mood-done small, .mood-done > .ico { color: var(--mist); }
+.mood-done + .center, .moods + .center { margin-top: 6px; }
+
+.mood-avg { display: flex; align-items: center; justify-content: center; gap: 14px; color: var(--mist); }
+.mood-avg b { color: var(--ice); font: 700 30px/1 var(--display); }
+.mood-avg small { display: block; }
+.mood-line { fill: none; stroke: var(--glow); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart circle { fill: var(--glow); stroke: #0a1935; stroke-width: 2; }
+.chart circle.on { fill: #fff; }
+.cursor { fill: none; stroke: #3a6299; stroke-width: 1; }
+
+.whys { display: grid; gap: 16px; }
+.whys p { display: flex; align-items: baseline; gap: 8px; }
+.whys b { color: var(--ice); font-weight: 600; overflow-wrap: anywhere; }
+.whys small { color: var(--mist); font-size: 14px; }
+.dumb { display: grid; grid-template-columns: 16px 1fr 16px; align-items: center; gap: 14px; margin: 7px 0 5px; }
+.dumb > div { position: relative; height: 14px; }
+.dumb > div::before { content: ''; position: absolute; inset: 6.5px -7px auto; height: 1px; background: #24457a; }
+.dumb .line { position: absolute; top: 5px; height: 4px; background: rgba(99, 199, 255, 0.45); }
+.dumb .a, .dumb .b, .why-k i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--glow); }
+.dumb .a, .dumb .b { position: absolute; top: 0; margin-left: -7px; }
+.dumb .a, .why-k .a { background: var(--glow); }
+.dumb .b, .why-k .b { background: #0a1935; }
+.why-k { display: flex; align-items: center; gap: 7px; margin: 16px 0 6px; color: var(--mist); font-size: 14px; }
+.why-k .b { margin-left: 12px; }
+
+.notes button { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; width: 100%; padding: 12px 2px; border-top: 1px solid var(--line); }
+.notes li:first-child button { border-top: 0; }
+.notes span { display: grid; gap: 3px; min-width: 0; }
+.notes b { color: var(--ice); font-weight: 600; }
+.notes b::first-letter { text-transform: uppercase; }
+.notes small { color: var(--mist); font-size: 14px; }
+.notes .words { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; white-space: pre-line; overflow-wrap: anywhere; }
+.notes.full .words { display: block; }
+
+.chips .tool { display: inline-flex; align-items: center; gap: 7px; border-color: transparent; color: var(--glow); }
+.chips .cut { display: inline-flex; align-items: center; gap: 6px; border-style: dashed; }
+.field .chips { margin: 2px 0 0; }
+.inline.tight { margin-top: 10px; }
+.report-mood { border-top: 1px solid var(--line); margin-top: 6px; }
+.report-mood h3 { margin: 12px 0 0; text-align: center; }
+.report-mood .moods { margin-top: 4px; }
+
 /* ------------------------------------------------------------------ bilan */
 
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); border: 1px solid var(--line); }

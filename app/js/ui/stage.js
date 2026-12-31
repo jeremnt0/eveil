@@ -135,6 +135,9 @@ export function present(events, el) {
       play(e.crit ? 'crit' : 'done');
       float(el, e.crit ? `Critique ! +${e.xp} XP` : `+${e.xp} XP`, e.crit ? 'crit' : '');
       if (e.perfect) toast({ icon: 'chest', title: 'Journée parfaite', text: 'Un coffre t’attend en haut de tes quêtes.', tone: 'gold' });
+    } else if (e.k === 'mood') {
+      play('done');
+      float(el, `+${e.xp} XP`);
     } else if (e.k === 'level') {
       level = { type: 'level', from: level ? level.from : e.from, to: e.to, rank: level?.rank };
     } else if (e.k === 'rank') {

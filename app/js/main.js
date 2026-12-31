@@ -7,7 +7,7 @@ import { levelNeed, levelOf, levelTotal, maxHp, rankOf } from './engine/rules.js
 import { html } from './html.js';
 import { render, useEffect, useLayoutEffect, useRef, useState } from './lib/preact.js';
 import { watchInstall } from './phone.js';
-import { act, load, useGame } from './store.js';
+import { act, clock, getState, load, useGame } from './store.js';
 import { GoalForm, Goals, GoalSheet } from './ui/goals.js';
 import { Icon } from './ui/icons.js';
 import { Bar, nf } from './ui/kit.js';
@@ -16,6 +16,7 @@ import { Library, QuestForm } from './ui/quest-form.js';
 import { Quests, QuestSheet } from './ui/quests.js';
 import { Review } from './ui/review.js';
 import { closeDays, Report, Scene } from './ui/scenes.js';
+import { MoodListSheet, MoodSheet } from './ui/mood.js';
 import { InstallSheet, RulesSheet, SettingsSheet, StorageSheet } from './ui/settings.js';
 import { RewardSheet, Shop } from './ui/shop.js';
 import { AchievementsSheet, Badge, StatSheet, Status, TitlesSheet } from './ui/status.js';
@@ -35,6 +36,8 @@ const SHEETS = {
   library: Library,
   goal: GoalSheet,
   'goal-form': GoalForm,
+  mood: MoodSheet,
+  'mood-list': MoodListSheet,
   stat: StatSheet,
   titles: TitlesSheet,
   achievements: AchievementsSheet,
@@ -196,5 +199,10 @@ function offline() {
 load();
 watchTabs();
 watchInstall(refresh);
+// Raccourci « Noter mon humeur » (appui long sur l'icône de l'appli).
+if (new URLSearchParams(location.search).has('humeur')) {
+  history.replaceState(null, '', location.pathname);
+  if (getState().ready) openSheet('mood', { day: clock().today });
+}
 render(html`<${App} />`, document.getElementById('app'));
 offline();

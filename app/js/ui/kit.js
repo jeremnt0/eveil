@@ -2,7 +2,7 @@
 
 import { DOMAINS, STATS } from '../engine/rules.js';
 import { html } from '../html.js';
-import { useEffect, useRef } from '../lib/preact.js';
+import { useEffect, useRef, useState } from '../lib/preact.js';
 import { Icon } from './icons.js';
 import { closeSheet } from './stage.js';
 
@@ -95,6 +95,24 @@ export const Switch = ({ label, hint, on, onChange }) => html`
 
 export const Empty = ({ children }) => html`<div class="empty">${children}</div>`;
 
+/** Curseur d'un graphique de `count` colonnes : au doigt, à la souris ou aux flèches du clavier. */
+export function useCursor(count, width, pad) {
+  const [sel, setSel] = useState(count - 1);
+  const keep = (i) => Math.max(0, Math.min(count - 1, i));
+  const slot = (width - pad.l - pad.r) / count;
+  const find = (e) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    setSel(keep(Math.floor((((e.clientX - box.left) / box.width) * width - pad.l) / slot)));
+  };
+  const onKeyDown = (e) => {
+    const move = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (!move) return;
+    e.preventDefault();
+    setSel((i) => keep(i + move));
+  };
+  return { sel, slot, on: { tabindex: 0, onPointerDown: find, onPointerMove: find, onKeyDown } };
+}
+
 /** Lit un nombre tapé à la française (« 1 000,5 »). Renvoie NaN si ce n'en est pas un. */
 export const toNumber = (text) => {
   const clean = String(text).replace(/[\s\u00a0\u202f]/g, '').replace(',', '.');
@@ -105,7 +123,7 @@ export const toNumber = (text) => {
  * Panneau qui monte du bas de l'écran (au centre sur grand écran).
  * `solid` : toucher à côté ne le ferme pas, pour ne pas perdre un formulaire à moitié rempli.
  */
-export function Sheet({ title, children, foot, solid }) {
+export function Sheet({ title, children, foot, solid, onClose = closeSheet }) {
   const ref = useRef(null);
   useEffect(() => {
     const d = ref.current;
@@ -121,14 +139,14 @@ export function Sheet({ title, children, foot, solid }) {
       aria-labelledby="sheet-title"
       onCancel=${(e) => {
         e.preventDefault();
-        closeSheet();
+        onClose();
       }}
-      onClick=${(e) => !solid && e.target === ref.current && closeSheet()}
+      onClick=${(e) => !solid && e.target === ref.current && onClose()}
     >
       <div class="sheet-in">
         <header class="sheet-t">
           <h2 id="sheet-title">${title}</h2>
-          <button type="button" class="icon-btn" aria-label="Fermer" onClick=${closeSheet}><${Icon} name="close" /></button>
+          <button type="button" class="icon-btn" aria-label="Fermer" onClick=${() => onClose()}><${Icon} name="close" /></button>
         </header>
         <div class="sheet-b">${children}</div>
         ${foot && html`<footer class="sheet-f">${foot}</footer>`}

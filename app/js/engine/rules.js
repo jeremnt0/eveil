@@ -120,6 +120,16 @@ export const LEVEL_HEAL = 0.3;
 export const BONUS_XP = 30;
 export const PERFECT_GOLD = 5; // or du coffre, par défi quotidien réussi
 
+/* ------------------------------------------------------- journal d'humeur */
+
+export const MOODS = { 1: 'À plat', 2: 'Pas top', 3: 'Moyen', 4: 'Bien', 5: 'Au top' };
+
+/** Noter sa journée rapporte toujours pareil : une mauvaise humeur ne coûte jamais rien. */
+export const MOOD_XP = 10;
+
+/** Ce qui a pu compter dans la journée. Chacun peut en ajouter ou en retirer. */
+export const TAGS = ['Bien dormi', 'Mal dormi', 'Pris l’air', 'Vu des proches', 'Temps pour moi', 'Grosse journée', 'Stress', 'Dispute', 'Malade', 'Bonne nouvelle'];
+
 /* -------------------------------------------------------------- objectifs */
 
 export const GOAL_XP = { 1: 150, 2: 300, 3: 600, 4: 1200 };
