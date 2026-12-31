@@ -496,7 +496,7 @@ test('chrono : remplit le défi, même appli fermée, et s’arrête à la cible
   E.startTimer(s, q, later(20));
   assert.equal(s.timer.total, 18 * 60e3, 'on reprend où on en était');
   const ev = E.endTimer(s, later(500));
-  assert.equal(ev[0].k, 'done');
+  assert.deepEqual([ev[0].k, ev.at(-1).k, ev.at(-1).add, ev.at(-1).full], ['done', 'timed', 18, true]);
   assert.equal(s.rec[q.id][t.day].n, 30, 'oublié huit heures : on s’arrête à la cible');
   assert.equal(s.count.timer, 2);
 });
@@ -525,6 +525,17 @@ test('chrono : heures, secondes, et séance à cheval sur minuit', () => {
   assert.deepEqual(E.endTimer(s, { ...next, now: next.now + 60e3 }), [], 'interrompu : rien');
   E.startUrge(s, g, next);
   assert.equal(E.endTimer(s, { ...next, now: next.now + 5 * 60e3 })[0].k, 'resist');
+});
+
+test('chrono : moins d’une minute ne compte pas', () => {
+  const s = game();
+  const t = at(MONDAY);
+  const q = add(s, t, { target: 30, unit: 'min' });
+  E.startTimer(s, q, t);
+  const ev = E.endTimer(s, { ...t, now: t.now + 40e3 });
+  assert.deepEqual(ev.map((e) => [e.k, e.add]), [['timed', 0]]);
+  assert.equal(s.rec[q.id]?.[t.day], undefined);
+  assert.equal(s.count.timer, 0);
 });
 
 test('chrono : la cible change pendant la séance, seul le temps passé compte', () => {

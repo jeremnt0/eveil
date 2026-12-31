@@ -49,13 +49,12 @@ export function runUrge(g) {
 
 /** Enregistre la séance. `ring` : elle vient d'aller au bout, on sonne. */
 export function finishTimer(ring) {
-  const s = getState();
-  const x = s.timer;
-  if (!x) return;
-  const spent = E.timerDone(x, Date.now());
+  if (!getState().timer) return;
   const events = act((d, t) => E.endTimer(d, t));
   if (ring) play('alarm');
-  if (!x.g && spent >= 1000) toast({ icon: 'clock', title: spent >= x.total ? 'Séance terminée' : 'Séance enregistrée', text: `${nameOf(s, x)}, ${lengthText(spent)}` });
+  const done = events.find((e) => e.k === 'timed');
+  if (done?.add) toast({ icon: 'clock', title: done.full ? 'Séance terminée' : 'Séance enregistrée', text: `${done.title}, ${lengthText(done.ms)}` });
+  else if (done) toast({ icon: 'clock', text: `${done.title} : trop court pour compter.` });
   present(events);
 }
 

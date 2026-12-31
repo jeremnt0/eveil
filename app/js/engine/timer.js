@@ -57,5 +57,5 @@ export function endTimer(s, t) {
   const day = end < t.today ? end : t.day;
   const ev = setProgress(s, q.id, x.key, n + add, { ...t, day });
   if (add) log(s, { ...t, day }, 'timer', { title: q.title, n: Math.round(spent / 60e3), s: Math.round(spent / 1e3) });
-  return ev;
+  return [...ev, { k: 'timed', title: q.title, ms: spent, add, full }];
 }
