@@ -52,10 +52,16 @@ const SOUNDS = {
     note(880, 0, 0.09, { type: 'triangle', gain: 0.05 });
     note(880, 0.14, 0.14, { type: 'triangle', gain: 0.05 });
   },
+  alarm: () => {
+    for (const k of [0, 0.75, 1.5]) {
+      note(784, k, 0.22, { type: 'triangle', gain: 0.11 });
+      note(1046, k + 0.16, 0.4, { type: 'triangle', gain: 0.11 });
+    }
+  },
   hurt: () => note(170, 0, 0.35, { type: 'sawtooth', gain: 0.05, to: 60 }),
 };
 
-const BUZZ = { done: 18, crit: [18, 40, 40], coin: 12, level: [30, 50, 30, 50, 90], hurt: [90, 40, 90], tap: 8 };
+const BUZZ = { done: 18, crit: [18, 40, 40], coin: 12, level: [30, 50, 30, 50, 90], hurt: [90, 40, 90], tap: 8, alarm: [250, 120, 250, 120, 500] };
 
 export function play(name) {
   const { sound, vib } = getState().set;

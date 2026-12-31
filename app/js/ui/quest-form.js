@@ -3,7 +3,7 @@
 import { LIBRARY } from '../data/library.js';
 import { addDays, CADS, daysBetween, midDay, periodKey, periodRange } from '../engine/dates.js';
 import * as E from '../engine/engine.js';
-import { CADENCES, DIFFS, DOMAINS, GOLD_RATE, QUEST_XP, STATS } from '../engine/rules.js';
+import { CADENCES, DIFFS, DOMAINS, GOLD_RATE, MOMENTS, QUEST_XP, STATS } from '../engine/rules.js';
 import { play } from '../fx.js';
 import { html } from '../html.js';
 import { useState } from '../lib/preact.js';
@@ -17,6 +17,7 @@ import { closeSheet, openSheet, present, toast } from './stage.js';
  * on propose d'office de commencer à la suivante.
  */
 export function startFor(cad, today) {
+  if (cad === 'once') return { next: addDays(today, 1), late: false, start: today };
   const { end } = periodRange(cad, periodKey(cad, today));
   const left = daysBetween(today, end);
   const late = { day: false, week: left < 2, month: left < 4, year: left < 30 }[cad];
@@ -25,7 +26,7 @@ export function startFor(cad, today) {
 }
 
 function blank(cad) {
-  return { title: '', cad, stat: 'for', diff: 2, target: 1, unit: '', step: 1, days: [], goal: null, amt: 1, note: '' };
+  return { title: '', cad, stat: 'for', diff: 2, target: 1, unit: '', step: 1, days: [], when: '', due: null, goal: null, amt: 1, note: '' };
 }
 
 const text = (n) => String(n).replace('.', ',');
@@ -47,19 +48,21 @@ export function QuestForm({ id, cad = 'day', preset, s, today }) {
   const [err, setErr] = useState({});
   const set = (patch) => setD((x) => ({ ...x, ...patch }));
   const plan = startFor(d.cad, today);
-  const canDelay = !old || old.start > today;
+  const side = d.cad === 'once';
+  const canDelay = !side && (!old || old.start > today);
   const goals = s.goals.filter((g) => g.kind === 'count' && !g.done && g.target > g.from);
   const goal = goals.find((g) => g.id === d.goal);
   const xp = QUEST_XP[d.cad][d.diff];
 
   const submit = (e) => {
     e.preventDefault();
-    const target = d.counted ? toNumber(d.target) : 1;
-    const step = d.counted ? toNumber(d.step) : 1;
+    const counted = d.counted && !side;
+    const target = counted ? toNumber(d.target) : 1;
+    const step = counted ? toNumber(d.step) : 1;
     const amt = goal ? toNumber(d.amt) : 1;
     const bad = {};
     if (!d.title.trim()) bad.title = 'Donne un nom à ce défi.';
-    if (!(target > 0)) bad.target = 'Indique un nombre plus grand que 0.';
+    if (!(target >= 1)) bad.target = target > 0 ? 'Au moins 1. Pour une demi-heure, écris 30 min.' : 'Indique un nombre plus grand que 0.';
     if (!(step > 0)) bad.step = 'Indique un nombre plus grand que 0.';
     if (goal && !(amt > 0)) bad.amt = 'Indique un nombre plus grand que 0.';
     setErr(bad);
@@ -67,12 +70,12 @@ export function QuestForm({ id, cad = 'day', preset, s, today }) {
       document.getElementById(`q-${Object.keys(bad)[0]}`)?.focus();
       return;
     }
-    const start = canDelay ? (d.later ? plan.next : today) : old.start;
-    const data = { ...d, target, step, amt, unit: d.counted ? d.unit.trim() : '', goal: goal?.id || null, note: d.note.trim(), start };
+    const start = canDelay ? (d.later ? plan.next : today) : old?.start || today;
+    const data = { ...d, target, step, amt, unit: counted ? d.unit.trim() : '', due: side ? d.due || null : null, goal: goal?.id || null, note: d.note.trim(), start };
     if (old) {
       present(act((x, t) => E.editQuest(x, old.id, data, t)));
       openSheet('quest', { id: old.id });
-      toast({ icon: 'check', text: 'Défi modifié.' });
+      toast({ icon: 'check', text: side ? 'Quête modifiée.' : 'Défi modifié.' });
     } else {
       act((x, t) => void E.addQuest(x, data, t));
       play('notice');
@@ -84,33 +87,39 @@ export function QuestForm({ id, cad = 'day', preset, s, today }) {
   return html`
     <${Sheet}
       solid
-      title=${old ? 'Modifier le défi' : 'Nouveau défi'}
+      title=${side ? (old ? 'Modifier la quête' : 'Nouvelle quête secondaire') : old ? 'Modifier le défi' : 'Nouveau défi'}
       foot=${html`
         <p class="reward"><span class="xp">+${xp} XP</span> <span>+${Math.round(xp * GOLD_RATE)} or</span> <${Stat} id=${d.stat} /></p>
-        <button type="submit" form="quest-form" class="btn main">${old ? 'Enregistrer' : 'Ajouter le défi'}</button>
+        <button type="submit" form="quest-form" class="btn main">${old ? 'Enregistrer' : side ? 'Ajouter la quête' : 'Ajouter le défi'}</button>
       `}
     >
       <form id="quest-form" onSubmit=${submit} novalidate>
-        <${Field} label="Quel défi ?" id="q-title" error=${err.title}>
+        <${Field} label=${side ? 'Que faut-il faire ?' : 'Quel défi ?'} id="q-title" error=${err.title}>
           <input
             id="q-title"
             type="text"
             maxlength="80"
             autocomplete="off"
-            placeholder="Lire avant de dormir"
+            placeholder=${side ? 'Appeler le garage' : 'Lire avant de dormir'}
             value=${d.title}
             aria-invalid=${!!err.title}
             onInput=${(e) => set({ title: e.currentTarget.value })}
           />
         <//>
-        <${Field} label="Rythme">
+        ${old?.cad !== 'once' &&
+        html`<${Field} label="Rythme">
           <${Seg}
+            cls=${old ? '' : 'five'}
             label="Rythme"
             value=${d.cad}
             onChange=${(c) => set({ cad: c, later: d.touched ? d.later : startFor(c, today).late })}
-            options=${CADS.map((c) => ({ id: c, label: CADENCES[c].name }))}
+            options=${[...CADS, ...(old ? [] : ['once'])].map((c) => ({ id: c, label: CADENCES[c].name }))}
           />
-        <//>
+        <//>`}
+        ${side &&
+        html`<${Field} label="Pour quand ? (facultatif)" id="q-due" hint="En retard, elle ne coûte rien : elle passe juste en tête de liste.">
+          <input id="q-due" type="date" value=${d.due || ''} onInput=${(e) => set({ due: e.currentTarget.value || null })} />
+        <//>`}
         ${d.cad === 'day' &&
         html`<${Field} label="Quels jours ?" hint=${d.days.length ? '' : 'Aucun jour choisi : tous les jours.'}>
           <div class="days" role="group" aria-label="Jours prévus">
@@ -127,7 +136,12 @@ export function QuestForm({ id, cad = 'day', preset, s, today }) {
             })}
           </div>
         <//>`}
-        <${Field} label="Comment le mesurer ?">
+        ${d.cad === 'day' &&
+        html`<${Field} label="À quel moment ?">
+          <${Seg} label="Moment" value=${d.when} onChange=${(when) => set({ when })} options=${[{ id: '', label: 'Peu importe' }, ...Object.entries(MOMENTS).map(([id, label]) => ({ id, label }))]} />
+        <//>`}
+        ${!side &&
+        html`<${Field} label="Comment le mesurer ?" hint=${d.counted ? 'En min, h ou s, tu pourras lancer un chrono.' : ''}>
           <${Seg}
             label="Mesure"
             value=${d.counted ? 'n' : 'x'}
@@ -137,8 +151,9 @@ export function QuestForm({ id, cad = 'day', preset, s, today }) {
               { id: 'n', label: 'Un nombre à atteindre' },
             ]}
           />
-        <//>
+        <//>`}
         ${d.counted &&
+        !side &&
         html`<div class="cols">
           <${Field} label="Nombre" id="q-target" error=${err.target}>
             <input id="q-target" type="text" inputmode="decimal" value=${d.target} aria-invalid=${!!err.target} onInput=${(e) => set({ target: e.currentTarget.value })} />
@@ -181,7 +196,7 @@ export function QuestForm({ id, cad = 'day', preset, s, today }) {
           </select>
         <//>`}
         ${goal &&
-        html`<${Field} label=${d.counted ? `Chaque ${d.unit.trim() || 'unité'} de ce défi ajoute` : 'Chaque réussite ajoute'} id="q-amt" error=${err.amt}>
+        html`<${Field} label=${d.counted && !side ? `Chaque ${d.unit.trim() || 'unité'} de ce défi ajoute` : 'Chaque réussite ajoute'} id="q-amt" error=${err.amt}>
           <div class="with-unit">
             <input id="q-amt" type="text" inputmode="decimal" value=${d.amt} aria-invalid=${!!err.amt} onInput=${(e) => set({ amt: e.currentTarget.value })} />
             <span>${goal.unit || 'à l’objectif'}</span>

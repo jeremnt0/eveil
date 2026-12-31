@@ -2,7 +2,7 @@
 
 import * as E from '../engine/engine.js';
 import { priceOf } from '../engine/queries.js';
-import { ITEMS, maxHp, passives } from '../engine/rules.js';
+import { ELIXIR_MULT, ITEMS, maxHp, passives } from '../engine/rules.js';
 import { play } from '../fx.js';
 import { html } from '../html.js';
 import { useState } from '../lib/preact.js';
@@ -54,14 +54,14 @@ function Item({ s, id, i, today }) {
   const use = () => {
     if (!act((d, t) => E.useItem(d, id, t))) return;
     play('done');
-    toast(id === 'potion' ? { icon: 'heart', text: '40 PV rendus.' } : { icon: 'elixir', text: 'XP ×1,5 jusqu’à la fin de la journée.' });
+    toast(id === 'potion' ? { icon: 'heart', text: `${E.potionHp(s)} PV rendus.` } : { icon: 'elixir', text: `XP ×${nf(ELIXIR_MULT + passives(s).elixir)} jusqu’à la fin de la journée.` });
   };
   return html`
     <li class="item">
       <span class="item-i" aria-hidden="true"><${Icon} name=${id} size=${24} /></span>
       <div class="item-t">
         <b>${i.name}</b>
-        <span>${i.effect}</span>
+        <span>${{ potion: `Rend ${E.potionHp(s)} PV.`, elixir: `XP ×${nf(ELIXIR_MULT + passives(s).elixir)} jusqu’à la fin de la journée.` }[id] || i.effect}</span>
         <small>${id === 'elixir' && s.elixir === today ? 'Actif aujourd’hui. ' : ''}Tu en as ${own} sur ${i.max}.</small>
       </div>
       <div class="item-b">

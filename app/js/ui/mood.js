@@ -4,13 +4,14 @@ import { moodAverage, moodPoints, SPANS } from '../engine/analytics.js';
 import { addDays, daysBetween, longDay, midDay } from '../engine/dates.js';
 import * as E from '../engine/engine.js';
 import { insights, MIN_DAYS } from '../engine/insights.js';
-import { MOOD_XP, MOODS } from '../engine/rules.js';
+import { MOOD_XP, MOODS, passives } from '../engine/rules.js';
 import { play } from '../fx.js';
 import { html } from '../html.js';
 import { useEffect, useRef, useState } from '../lib/preact.js';
 import { act, getState } from '../store.js';
 import { Icon } from './icons.js';
-import { Bar, Empty, Fen, Field, nf, plural, Sheet, Stat, useCursor } from './kit.js';
+import { Bar, Empty, Fen, Field, plural, Sheet, Stat, useCursor } from './kit.js';
+import { DayMeasures, saveDay } from './measures.js';
 import { closeSheet, openSheet, present, toast } from './stage.js';
 
 const one = (n) => n.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -83,13 +84,15 @@ export function MoodSheet({ day, s, today }) {
   const [v, setV] = useState(old?.v || null);
   const [tags, setTags] = useState(old?.tags || []);
   const [note, setNote] = useState(old?.note || '');
+  const [values, setValues] = useState({});
   const [extra, setExtra] = useState('');
   const [sorting, setSorting] = useState(false);
   const live = useRef(null);
-  live.current = { v, tags, note };
+  live.current = { v, tags, note, values };
 
   const save = () => {
-    const x = live.current;
+    const { values: typed, ...x } = live.current;
+    saveDay(day, typed);
     const now = getState().mood[day];
     if (!x.v || (now && now.v === x.v && now.note === x.note && sameList(now.tags, x.tags))) return;
     present(act((d, t) => E.setMood(d, x, { ...t, day })));
@@ -136,7 +139,7 @@ export function MoodSheet({ day, s, today }) {
       onClose=${close}
       title=${`Ton humeur ${when}`}
       foot=${html`
-        ${!old && html`<p class="reward"><span class="xp">+${MOOD_XP} XP</span> <${Stat} id="sag" /></p>`}
+        ${!old && html`<p class="reward"><span class="xp">+${MOOD_XP + passives(s).mood} XP</span> <${Stat} id="sag" /></p>`}
         <button type="button" class="btn main" disabled=${!v} onClick=${close}>${v ? 'Enregistrer' : 'Choisis un visage'}</button>
         ${old && html`<button type="button" class="btn red only" aria-label="Effacer cette journée" title="Effacer" onClick=${remove}><${Icon} name="trash" /></button>`}
       `}
@@ -162,6 +165,7 @@ export function MoodSheet({ day, s, today }) {
         <input id="m-tag" type="text" maxlength="24" autocomplete="off" aria-label="Nouvelle étiquette" placeholder="Nouvelle étiquette" value=${extra} onInput=${(e) => setExtra(e.currentTarget.value)} />
         <button type="submit" class="btn" disabled=${!extra.trim()}>Ajouter</button>
       </form>`}
+      <${DayMeasures} s=${s} day=${day} values=${values} onChange=${setValues} />
       <${Field} label="Quelques mots, si tu veux" id="m-note" hint="Ton journal reste sur ce téléphone. Rien n’est envoyé.">
         <textarea id="m-note" rows="4" maxlength="2000" value=${note} onInput=${(e) => setNote(e.currentTarget.value)}></textarea>
       <//>

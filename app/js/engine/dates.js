@@ -29,12 +29,14 @@ export function dayAt(ts, startHour = 0) {
 }
 
 /* ------------------------------------------------------------- périodes */
-// jour « 2026-12-31 », semaine « W2026-12-28 » (son lundi), mois « M2026-12 », année « Y2026 »
+// jour « 2026-12-31 », semaine « W2026-12-28 » (son lundi), mois « M2026-12 », année « Y2026 »,
+// et « once » pour ce qui ne se fait qu'une fois : une seule période, sans fin
 
 export const CADS = ['day', 'week', 'month', 'year'];
 
 export function periodKey(cad, day) {
   if (cad === 'day') return day;
+  if (cad === 'once') return 'once';
   if (cad === 'week') return 'W' + addDays(day, 1 - dow(day));
   if (cad === 'month') return 'M' + day.slice(0, 7);
   return 'Y' + day.slice(0, 4);
@@ -42,6 +44,7 @@ export function periodKey(cad, day) {
 
 export function periodRange(cad, key) {
   if (cad === 'day') return { start: key, end: key };
+  if (cad === 'once') return { start: '0001-01-01', end: '9999-12-31' };
   if (cad === 'week') return { start: key.slice(1), end: addDays(key.slice(1), 6) };
   if (cad === 'month') {
     const [y, m] = key.slice(1).split('-').map(Number);

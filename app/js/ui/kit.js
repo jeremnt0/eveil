@@ -1,5 +1,6 @@
 // Briques d'interface communes à tous les écrans.
 
+import { daysBetween, shortDay } from '../engine/dates.js';
 import { DOMAINS, STATS } from '../engine/rules.js';
 import { html } from '../html.js';
 import { useEffect, useRef, useState } from '../lib/preact.js';
@@ -111,6 +112,61 @@ export function useCursor(count, width, pad) {
     setSel((i) => keep(i + move));
   };
   return { sel, slot, on: { tabindex: 0, onPointerDown: find, onPointerMove: find, onKeyDown } };
+}
+
+/** Courbe dans le temps, à partir de paires [jour, valeur]. Une seule série : le titre dit ce que c'est. */
+export function Curve({ pts, unit }) {
+  if (pts.length < 3) return null;
+  const W = 320;
+  const H = 96;
+  const pad = { l: 4, r: 46, t: 12, b: 20 };
+  const span = Math.max(1, daysBetween(pts[0][0], pts[pts.length - 1][0]));
+  const vals = pts.map((p) => p[1]);
+  const lo = Math.min(...vals);
+  const hi = Math.max(...vals);
+  const x = (d) => pad.l + ((W - pad.l - pad.r) * daysBetween(pts[0][0], d)) / span;
+  const y = (v) => pad.t + (H - pad.t - pad.b) * (1 - (hi === lo ? 0.5 : (v - lo) / (hi - lo)));
+  const line = pts.map(([d, v], i) => `${i ? 'L' : 'M'}${x(d).toFixed(1)} ${y(v).toFixed(1)}`).join('');
+  const [ld, lv] = pts[pts.length - 1];
+  return html`
+    <svg class="curve" viewBox=${`0 0 ${W} ${H}`} role="img" aria-label=${`De ${nf(vals[0])} à ${nf(lv)} ${unit}`}>
+      <path class="grid" d=${`M${pad.l} ${H - pad.b}H${W - pad.r}`} />
+      <path class="area" d=${`${line}V${H - pad.b}H${x(pts[0][0])}Z`} />
+      <path class="line" d=${line} />
+      <circle cx=${x(ld)} cy=${y(lv)} r="4.5" />
+      <text x=${x(ld) + 9} y=${y(lv) + 4}>${nf(lv)}</text>
+      <text class="dim" x=${pad.l} y=${H - 5}>${shortDay(pts[0][0])}</text>
+      <text class="dim" x=${x(ld)} y=${H - 5} text-anchor="end">${shortDay(ld)}</text>
+    </svg>
+  `;
+}
+
+/** Grande fenêtre du Système, au milieu de l'écran : annonces, rapports, chrono. */
+export function Window({ title, tone = '', cls = '', children, onCancel }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const d = ref.current;
+    d.showModal();
+    d.focus();
+    return () => d.open && d.close();
+  }, []);
+  return html`
+    <dialog
+      class="scene"
+      tabindex="-1"
+      ref=${ref}
+      aria-label=${title}
+      onCancel=${(e) => {
+        e.preventDefault();
+        onCancel?.();
+      }}
+    >
+      <div class=${`fen ${tone} ${cls}`}>
+        <header class="fen-t"><span class="bang" aria-hidden="true">!</span><h2>${title}</h2></header>
+        ${children}
+      </div>
+    </dialog>
+  `;
 }
 
 /** Lit un nombre tapé à la française (« 1 000,5 »). Renvoie NaN si ce n'en est pas un. */

@@ -1,5 +1,6 @@
 // Succès : chacun donne de l'or, certains débloquent un titre à afficher sous ton nom.
 
+import { BOSSES } from '../data/bosses.js';
 import { bestStreak, perfectDays } from './queries.js';
 import { DOMAINS, levelOf, RANKS, STAT_IDS, STATS, statValue } from './rules.js';
 
@@ -46,9 +47,29 @@ export const ACHIEVEMENTS = [
   { id: 'g5', name: 'Cinq donjons', desc: 'Terminer 5 objectifs', gold: 200, title: 'Fléau des donjons', get: count('goal', 5) },
   { id: 'g12', name: 'Un an de conquêtes', desc: 'Terminer 12 objectifs', gold: 500, title: 'Conquête éternelle', get: count('goal', 12) },
 
+  { id: 'k1', name: 'Premier boss', desc: 'Vaincre un boss de la semaine', gold: 60, title: 'Lame levée', get: count('boss', 1) },
+  { id: 'k5', name: 'Cinq têtes', desc: 'Vaincre 5 boss', gold: 150, title: 'Cauchemar des boss', get: count('boss', 5) },
+  { id: 'k20', name: 'Saison de chasse', desc: 'Vaincre 20 boss', gold: 400, get: count('boss', 20) },
+  { id: 'kall', name: 'Bestiaire complet', desc: 'Gagner les 16 reliques', gold: 800, title: 'Ombre souveraine', get: (c) => [c.relics, BOSSES.length] },
+  { id: 'r3', name: 'Équipement complet', desc: 'Porter 3 reliques à la fois', gold: 80, get: (c) => [c.worn, 3] },
+
+  { id: 'x1', name: 'Campagne menée', desc: 'Terminer une campagne', gold: 200, title: 'Stratège', get: count('camp', 1) },
+  { id: 'x3', name: 'Trois campagnes', desc: 'Terminer 3 campagnes', gold: 400, title: 'Main de maître', get: count('camp', 3) },
+  { id: 'c7', name: 'Première brèche', desc: 'Tenir 7 jours d’affilée contre une malédiction', gold: 60, get: count('hold', 7) },
+  { id: 'v10', name: 'Non merci', desc: 'Repousser 10 envies', gold: 60, get: count('resist', 10) },
+  { id: 'c1', name: 'Chaînes brisées', desc: 'Briser une malédiction', gold: 300, title: 'Liberté retrouvée', get: count('quit', 1) },
+
+  { id: 'o10', name: 'Rien ne traîne', desc: 'Régler 10 quêtes secondaires', gold: 50, get: count('once', 10) },
+  { id: 'o100', name: 'Liste vide', desc: 'Régler 100 quêtes secondaires', gold: 250, title: 'Efficacité redoutable', get: count('once', 100) },
+  { id: 'f10', name: 'Montre en main', desc: 'Faire 10 séances au chrono', gold: 50, get: count('timer', 10) },
+  { id: 'f600', name: 'Dix heures pleines', desc: 'Cumuler 10 heures au chrono', gold: 150, title: 'Calme olympien', get: (c) => [Math.floor(c.count.focus / 60), 10] },
+
   { id: 'h7', name: 'Introspection', desc: 'Noter ton humeur 7 jours', gold: 40, get: count('mood', 7) },
   { id: 'h30', name: 'Carnet de bord', desc: 'Noter ton humeur 30 jours', gold: 120, title: 'Regard lucide', get: count('mood', 30) },
   { id: 'h100', name: 'Cent pages', desc: 'Noter ton humeur 100 jours', gold: 300, title: 'Mémoire vive', get: count('mood', 100) },
+
+  { id: 'w4', name: 'Regard en arrière', desc: 'Écrire 4 bilans de semaine', gold: 80, get: count('review', 4) },
+  { id: 'n30', name: 'Les chiffres parlent', desc: 'Noter 30 mesures', gold: 60, get: count('meas', 30) },
 
   { id: 'b5', name: 'Curiosité', desc: 'Réussir 5 quêtes surprises', gold: 40, get: count('bonus', 5) },
   { id: 'b30', name: 'Goût du risque', desc: 'Réussir 30 quêtes surprises', gold: 150, title: 'Tête brûlée', get: count('bonus', 30) },
@@ -74,6 +95,8 @@ export function context(s, today) {
     level: levelOf(s.xp),
     top: Math.max(...values),
     low: Math.min(...values),
+    relics: Object.keys(s.relics).length,
+    worn: s.worn.length,
   };
 }
 

@@ -2,7 +2,7 @@
 
 import { addDays, daysBetween, dow, longDay, monthYear, periodKey, periodRange, shiftPeriod, shortDay, shortMonth } from './dates.js';
 import { bestStreak, dayScore, isPerfect, perfectDays } from './queries.js';
-import { STAT_IDS } from './rules.js';
+import { levelOf, STAT_IDS } from './rules.js';
 
 /** Périodes proposées : nombre de jours et façon de regrouper les barres. */
 export const SPANS = {
@@ -103,6 +103,34 @@ export function moodPoints(s, span, today) {
   });
 }
 
+/** Bilan d'une semaine, d'un mois ou d'une année qui vient de se terminer. */
+export function recap(s, cad, key, today) {
+  const { start, end } = periodRange(cad, key);
+  const now = totals(s, start, end, today);
+  const before = periodRange(cad, shiftPeriod(cad, key, -1));
+  let best = null;
+  let total = 0; // XP gagnée depuis le début, jusqu'à la fin de la période
+  for (const [day, d] of Object.entries(s.days)) {
+    if (day <= end) total += d.xp;
+    if (day >= start && day <= end && d.xp > (best?.xp || 0)) best = { day, xp: d.xp };
+  }
+  const stat = STAT_IDS.reduce((a, b) => (now.sx[b] > now.sx[a] ? b : a));
+  return {
+    ...now,
+    start,
+    end,
+    best,
+    past: before.end < s.created ? null : totals(s, before.start, before.end, today),
+    stat: now.sx[stat] ? stat : null,
+    mood: moodAverage(s, start, end),
+    levels: levelOf(total) - levelOf(total - now.xp),
+    hunts: s.hunts.filter((h) => {
+      const sunday = addDays(h.week.slice(1), 6);
+      return sunday >= start && sunday <= end;
+    }),
+  };
+}
+
 /** Réussite des défis quotidiens par jour de la semaine, lundi en premier. */
 export function weekdays(s, from, to, today) {
   const out = Array.from({ length: 7 }, () => ({ done: 0, due: 0 }));
@@ -149,5 +177,7 @@ export function records(s, today) {
     perfect: perfectDays(s, today),
     done: s.count.done,
     goals: s.count.goal,
+    boss: s.count.boss,
+    focus: s.count.focus,
   };
 }

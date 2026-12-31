@@ -1,5 +1,7 @@
 // Les règles du jeu. Tous les réglages d'équilibrage sont ici : change un chiffre, l'appli suit.
 
+import { bossOf } from '../data/bosses.js';
+
 /* ----------------------------------------------------------- statistiques */
 
 export const DOMAINS = {
@@ -91,7 +93,11 @@ export const CADENCES = {
   week: { name: 'Semaine', adj: 'hebdomadaire', title: 'Quêtes de la semaine', this: 'cette semaine' },
   month: { name: 'Mois', adj: 'mensuel', title: 'Quêtes du mois', this: 'ce mois-ci' },
   year: { name: 'Année', adj: 'annuel', title: 'Quêtes de l’année', this: 'cette année' },
+  once: { name: 'Une fois', adj: 'à faire une fois', title: 'Quêtes secondaires', this: '' },
 };
+
+/** Moments de la journée, pour ranger les défis quotidiens. */
+export const MOMENTS = { am: 'Matin', pm: 'Après-midi', eve: 'Soir' };
 
 export const DIFFS = { 1: 'Facile', 2: 'Normal', 3: 'Difficile', 4: 'Extrême' };
 
@@ -100,6 +106,7 @@ export const QUEST_XP = {
   week: { 1: 40, 2: 60, 3: 100, 4: 160 },
   month: { 1: 120, 2: 200, 3: 320, 4: 500 },
   year: { 1: 600, 2: 1000, 3: 1600, 4: 2500 },
+  once: { 1: 15, 2: 30, 3: 60, 4: 120 },
 };
 
 export const GOLD_RATE = 0.4;
@@ -110,9 +117,12 @@ export const GOLD_RATE = 0.4;
  * journée parfaite en rend 15, que tu aies 3 défis ou 10. Au-dessus de 2 défis sur 3, on remonte.
  */
 export const DAMAGE = { week: 10, month: 15, year: 25 };
-export const HEAL = { week: 6, month: 12, year: 30 };
+export const HEAL = { week: 6, month: 12, year: 30, once: 3 };
 export const damageOf = (cad, dailies) => (cad === 'day' ? Math.min(12, 40 / Math.max(1, dailies)) : DAMAGE[cad]);
 export const healOf = (cad, dailies) => (cad === 'day' ? Math.max(1, Math.round(Math.min(3, 15 / Math.max(1, dailies)))) : HEAL[cad]);
+
+/** Jours passés qu'on peut encore corriger depuis la fiche d'un défi. */
+export const FIX_DAYS = 7;
 
 /** Un niveau gagné rend 30 % des PV. */
 export const LEVEL_HEAL = 0.3;
@@ -140,22 +150,73 @@ export const FLOORS = [
   { at: 1, share: 0.5 },
 ];
 
+/* ----------------------------------------------------------- malédictions */
+
+/** Jours tenus au total, et l'XP de chaque palier. La malédiction se brise au dernier : 30, 60 ou 90. */
+export const QUIT_STEPS = [[1, 15], [3, 25], [7, 50], [14, 80], [30, 150], [60, 250], [90, 400]];
+export const QUIT_TARGETS = [30, 60, 90];
+
+/** Craquer rend quelques jours de vie à la malédiction, sans jamais effacer le chemin parcouru. */
+export const FALL_COST = 3;
+
+/** Une envie repoussée : quelques XP, trois fois par jour au plus. */
+export const RESIST_XP = 5;
+export const RESIST_MAX = 3;
+export const RESIST_MIN = 5; // minutes à laisser passer
+
+/* ------------------------------------------------------- boss, campagnes */
+
+export const BOSS_XP = 60;
+export const BOSS_GOLD = 80; // plus un petit hasard
+export const BOSS_SHARE = 0.85; // sa vie, en part de l'XP prévue cette semaine (sa faiblesse et les à-côtés aident)
+
+/** Emplacements de reliques : un de plus au rang D, puis au rang C. */
+export const SLOTS = [1, 10, 20];
+export const slotsFor = (lvl) => SLOTS.filter((from) => lvl >= from).length;
+
+export const STAGE_DAYS = 7; // durée d'une étape de campagne
+export const STAGE_PASS = 0.6; // réussite demandée pour passer à la suivante
+export const STAGE_XP = 80;
+export const CAMP_XP = 250;
+
 /* --------------------------------------------------------- effets passifs */
 
 const upTo = (max, v) => Math.max(0, Math.min(max, v));
 
-/** Rien au départ : seul ce que tu as entraîné ou réparti compte. */
+/** Force d'une relique portée, ou 0. */
+function relics(s) {
+  const out = {};
+  for (const id of s.worn || []) {
+    const level = s.relics?.[id];
+    if (!level) continue;
+    const { power, by } = bossOf(id).relic;
+    out[power] = (out[power] || 0) + by[level - 1];
+  }
+  return (power) => out[power] || 0;
+}
+
+/** Rien au départ : seul compte ce que tu as entraîné, réparti ou gagné sur les boss. */
 export function passives(s) {
   const v = (id) => statValue(s, id) - BASE_STAT;
+  const r = relics(s);
   return {
-    armor: upTo(0.3, v('for') * 0.003),
-    maxHp: 100 + v('vit'),
-    xp: upTo(0.5, v('int') * 0.004),
-    crit: upTo(0.3, 0.03 + v('cre') * 0.003),
-    price: upTo(0.4, Math.floor(v('cha') * 0.4) / 100),
-    heal: upTo(0.5, v('sag') * 0.005),
-    streakCap: upTo(0.5, 0.1 + v('dis') * 0.004),
-    gold: upTo(1, v('ftn') * 0.008),
+    armor: upTo(0.3, v('for') * 0.003) + r('armor'),
+    maxHp: 100 + v('vit') + r('hp'),
+    xp: upTo(0.5, v('int') * 0.004) + r('xp'),
+    crit: upTo(0.3, 0.03 + v('cre') * 0.003) + r('crit'),
+    price: upTo(0.4, Math.floor(v('cha') * 0.4) / 100) + r('price'),
+    heal: upTo(0.5, v('sag') * 0.005) + r('heal'),
+    streakCap: upTo(0.5, 0.1 + v('dis') * 0.004) + r('streakCap'),
+    gold: upTo(1, v('ftn') * 0.008) + r('gold'),
+    // reliques seulement
+    boss: r('boss'),
+    bonus: r('bonus'),
+    side: r('side'),
+    mood: r('mood'),
+    potion: r('potion'),
+    elixir: r('elixir'),
+    chest: r('chest'),
+    levelHeal: r('levelHeal'),
   };
 }
 
@@ -190,3 +251,16 @@ export const ITEMS = {
 
 export const POTION_HP = 40;
 export const ELIXIR_MULT = 1.5;
+
+/* ---------------------------------------------------------------- auras */
+
+/** La couleur du Système. Chaque rang en débloque une. */
+export const AURAS = {
+  bleu: { name: 'Bleu', rank: 'E' },
+  jade: { name: 'Jade', rank: 'D' },
+  violet: { name: 'Violet', rank: 'C' },
+  rose: { name: 'Néon', rank: 'B' },
+  braise: { name: 'Braise', rank: 'A' },
+  or: { name: 'Or', rank: 'S' },
+};
+export const auraOpen = (s, id) => levelOf(s.xp) >= RANKS.find((r) => r.id === AURAS[id].rank).from;

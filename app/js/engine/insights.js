@@ -67,6 +67,14 @@ export function insights(s, today) {
     add(q.title, later ? next : same, { kind: 'quest', id: q.id, later });
   }
 
+  // Une mesure suivie (sommeil, écran…) : les jours au-dessus de sa valeur médiane contre les autres.
+  for (const m of s.meas) {
+    const values = days.filter((d) => d in m.log).map((d) => m.log[d]).sort((a, b) => a - b);
+    if (values.length < MIN_DAYS) continue;
+    const mid = values[Math.floor(values.length / 2)];
+    add(`${m.name} : ${mid.toLocaleString('fr-FR')} ${m.unit} ou plus`.replace('  ', ' '), test((d) => (d in m.log ? m.log[d] >= mid : null)), { kind: 'meas' });
+  }
+
   add('Journée parfaite', test((d) => ({ 1: true, 0: false, s: false })[s.days[d]?.p] ?? null), { kind: 'day' });
   add('Week-end', test((d) => dow(d) >= 6), { kind: 'day' });
 

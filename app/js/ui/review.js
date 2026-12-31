@@ -1,5 +1,7 @@
-// Onglet Bilan : ce que disent les chiffres, l'humeur, puis l'historique.
+// Onglet Bilan : ce que disent les chiffres, l'humeur, les mesures, puis l'historique.
 
+import { bossOf } from '../data/bosses.js';
+import { campaignOf } from '../data/campaigns.js';
 import { achievement } from '../engine/achievements.js';
 import { heat, previousTotals, records, spanRange, SPANS, totals, weekdays, xpBars } from '../engine/analytics.js';
 import { dayAt, fullDay, longDay, midDay, shortMonth } from '../engine/dates.js';
@@ -7,9 +9,12 @@ import { questRate } from '../engine/queries.js';
 import { CADENCES, ITEMS, STAT_IDS, STATS } from '../engine/rules.js';
 import { html } from '../html.js';
 import { useState } from '../lib/preact.js';
+import { Icon } from './icons.js';
 import { Empty, Fen, nf, percent, plural, Seg, Stat, useCursor } from './kit.js';
+import { Measures } from './measures.js';
 import { MoodReview } from './mood.js';
 import { openSheet } from './stage.js';
+import { focusText } from './timer.js';
 
 export function Review({ s, today }) {
   const [span, setSpan] = useState('7');
@@ -30,9 +35,12 @@ export function Review({ s, today }) {
       </dl>
       ${past && html`<p class="hint center">Comparé à la période précédente de même durée.</p>`}
       <${XpChart} key=${span} bars=${xpBars(s, span, today)} unit=${SPANS[span].unit} />
+      ${Object.keys(s.weeks).length > 0 && html`<div class="btns"><button type="button" class="btn" onClick=${() => openSheet('weeks')}><${Icon} name="calendar" /> Relire mes semaines</button></div>`}
     <//>
 
     <${MoodReview} s=${s} span=${span} from=${from} to=${to} today=${today} />
+
+    <${Measures} s=${s} today=${today} />
 
     <${Fen} title="Régularité">
       <${Heat} s=${s} today=${today} />
@@ -56,7 +64,7 @@ const change = (a, b, raw) => {
 };
 const points = (a, b) => {
   const d = Math.round((a - b) * 100);
-  return d ? { text: `${d > 0 ? '+' : '−'}${Math.abs(d)} pts`, dir: Math.sign(d) } : { text: 'stable', dir: 0 };
+  return d ? { text: `${d > 0 ? '+' : '−'}${Math.abs(d)} pt${Math.abs(d) > 1 ? 's' : ''}`, dir: Math.sign(d) } : { text: 'stable', dir: 0 };
 };
 
 const Tile = ({ label, value, delta }) => html`
@@ -214,6 +222,8 @@ function Records({ s, today }) {
         <div><dt>Défis réussis en tout</dt><dd>${nf(r.done)}</dd></div>
         <div><dt>Journées parfaites</dt><dd>${nf(r.perfect)}</dd></div>
         <div><dt>Objectifs terminés</dt><dd>${nf(r.goals)}</dd></div>
+        <div><dt>Boss vaincus</dt><dd>${nf(r.boss)}${s.hunts.length > 0 && html`<small>sur ${nf(s.hunts.length)}</small>`}</dd></div>
+        <div><dt>Temps au chrono</dt><dd>${focusText(r.focus)}</dd></div>
         <div><dt>Jours actifs</dt><dd>${nf(r.active)} sur ${nf(r.since)}<small>depuis le ${fullDay(s.created)}</small></dd></div>
       </dl>
     <//>
@@ -234,15 +244,31 @@ const LINES = {
   item: (l) => [`Acheté : ${ITEMS[l.id].name}`, `−${l.gold} or`],
   use: (l) => [`Utilisé : ${ITEMS[l.id].name}`],
   buy: (l) => [`Récompense : ${l.title}`, `−${l.gold} or`],
+  boss: (l) => [`${bossOf(l.id)?.name} : vaincu`, `+${l.xp} XP`],
+  flee: (l) => [`${bossOf(l.id)?.name} : échappé`],
+  quit: (l) => [`Malédiction brisée : ${l.title}`],
+  fall: (l) => [`Écart : ${l.title}, après ${plural(l.n, 'jour')}`],
+  timer: (l) => [`Chrono : ${l.title}`, l.n ? `${l.n} min` : `${l.s} s`],
+  'camp-go': (l) => [`Campagne commencée : ${campaignOf(l.id)?.title}`],
+  stage: (l) => [`Étape franchie : ${campaignOf(l.id)?.stages[l.n - 1]?.name}`, `+${l.xp} XP`],
+  camp: (l) => [`Campagne terminée : ${campaignOf(l.id)?.title}`, `+${l.xp} XP`],
 };
 
 function History({ s }) {
   const [max, setMax] = useState(20);
-  const days = [];
-  for (const l of s.log.slice(0, max)) {
+  // Rangé par jour concerné : un oubli corrigé aujourd'hui s'écrit à sa vraie date.
+  const byDay = new Map();
+  for (const l of s.log) {
     const d = l.d || dayAt(l.t, s.set.dayStart);
-    if (days[days.length - 1]?.d !== d) days.push({ d, list: [] });
-    days[days.length - 1].list.push(l);
+    byDay.set(d, [...(byDay.get(d) || []), l]);
+  }
+  let room = max;
+  const days = [];
+  for (const d of [...byDay.keys()].sort().reverse()) {
+    if (room <= 0) break;
+    const list = byDay.get(d).slice(0, room);
+    room -= list.length;
+    days.push({ d, list });
   }
   return html`
     <${Fen} title="Historique">

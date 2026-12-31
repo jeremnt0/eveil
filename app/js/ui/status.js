@@ -7,6 +7,7 @@ import { BASE_STAT, CLASS_LEVEL, classOf, levelNeed, levelOf, levelTotal, maxHp,
 import { play } from '../fx.js';
 import { html } from '../html.js';
 import { act } from '../store.js';
+import { Gear } from './boss.js';
 import { Icon } from './icons.js';
 import { Bar, Fen, nf, plural, Sheet, Stat } from './kit.js';
 import { closeSheet, openSheet } from './stage.js';
@@ -127,6 +128,8 @@ export function Status({ s, today }) {
       ${pointsSpent(s) > 0 && html`<p class="center"><button type="button" class="link dim" onClick=${() => act((d) => E.resetPoints(d))}>Reprendre mes ${plural(pointsSpent(s), 'point')} pour les répartir autrement</button></p>`}
     <//>
 
+    <${Gear} s=${s} />
+
     <${Fen} title="Succès">
       <p class="fen-sub"><span>${got.length} sur ${ACHIEVEMENTS.length} débloqués</span></p>
       <${Bar} v=${got.length / ACHIEVEMENTS.length} label="Succès débloqués" tone="gold" />
@@ -185,7 +188,7 @@ export function TitlesSheet({ s }) {
 export function StatSheet({ id, s }) {
   const st = STATS[id];
   const i = statInfo(s, id);
-  const quests = s.quests.filter((q) => q.stat === id && !q.off);
+  const quests = s.quests.filter((q) => q.stat === id && q.cad !== 'once' && !q.off);
   return html`
     <${Sheet} title=${st.name} foot=${html`<button type="button" class="btn" onClick=${() => openSheet('library', { dom: st.dom })}><${Icon} name="book" /> Trouver un défi</button>`}>
       <div class="stat-hero" data-dom=${st.dom}>

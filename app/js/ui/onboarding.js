@@ -62,6 +62,7 @@ export function Onboarding({ today }) {
     const events = act((s, t) => {
       s.name = name.trim();
       s.ready = true;
+      s.news = E.NEWS; // rien de « nouveau » pour qui commence aujourd'hui
       s.created = t.today;
       s.lastDay = t.today;
       for (const i of ideas) if (!off.has(i)) E.addQuest(s, { ...i, start: startFor(i.cad, t.today).start }, t);

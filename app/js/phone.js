@@ -1,4 +1,4 @@
-// Tout ce qui dépend du téléphone : installation, sauvegarde en fichier, rappel dans l'agenda.
+// Tout ce qui dépend du téléphone : installation, sauvegarde en fichier, notifications, rappel dans l'agenda.
 
 import { clock } from './store.js';
 
@@ -61,6 +61,40 @@ async function give(file, title) {
 
 export const exportGame = (s) =>
   give(new File([JSON.stringify(s)], `eveil-sauvegarde-${clock().today}.json`, { type: 'application/json' }), 'Sauvegarde Éveil');
+
+/* --------------------------------------------------------- notifications */
+
+const TAG = 'rappel';
+const waker = async () => {
+  const reg = await navigator.serviceWorker?.getRegistration();
+  return reg?.periodicSync ? reg : null;
+};
+
+/** Demande l'accord, puis laisse Android réveiller l'appli de temps en temps. Renvoie « ok » ou ce qui bloque. */
+export async function askNotices() {
+  if (!('Notification' in window)) return 'absent';
+  if (!installed()) return 'pas-installee';
+  if ((await Notification.requestPermission()) !== 'granted') return 'refus';
+  const reg = await waker();
+  if (!reg) return 'absent';
+  try {
+    await reg.periodicSync.register(TAG, { minInterval: 8 * 3600e3 });
+    return 'ok';
+  } catch {
+    return 'pas-installee';
+  }
+}
+
+export const stopNotices = async () => (await waker())?.periodicSync.unregister(TAG).catch(() => {});
+
+/** Laisse au rappel de quoi écrire son message : un nombre et le boss, jamais le nom de tes défis. */
+export async function leaveNote(note) {
+  try {
+    await (await caches.open(TAG)).put('reste.json', new Response(JSON.stringify(note)));
+  } catch {
+    // sans ce mot, le rappel restera simplement muet
+  }
+}
 
 /* ---------------------------------------------------- rappel quotidien */
 

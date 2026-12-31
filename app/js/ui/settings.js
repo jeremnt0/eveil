@@ -2,10 +2,11 @@
 
 import { dayAt, daysBetween, fullDay } from '../engine/dates.js';
 import * as E from '../engine/engine.js';
+import { AURAS, auraOpen } from '../engine/rules.js';
 import { play } from '../fx.js';
 import { html } from '../html.js';
 import { useRef, useState } from '../lib/preact.js';
-import { googleReminder, installed, isApple, saveReminder } from '../phone.js';
+import { askNotices, googleReminder, installed, isApple, saveReminder, stopNotices } from '../phone.js';
 import { act, getState, replaceState } from '../store.js';
 import { Icon } from './icons.js';
 import { Field, Seg, Sheet, Switch } from './kit.js';
@@ -13,6 +14,24 @@ import { backup, startInstall } from './notices.js';
 import { closeSheet, go, openSheet, toast } from './stage.js';
 
 const setOption = (patch) => act((d) => void Object.assign(d.set, patch));
+
+const BLOCKED = {
+  refus: ['Notifications bloquées', 'Autorise-les pour Éveil dans les réglages du téléphone, puis réessaie.'],
+  absent: ['Pas disponible ici', 'Il faut Chrome sur Android. Passe par l’agenda, juste en dessous.'],
+  'pas-installee': ['Installe d’abord Éveil', 'Android réserve ces rappels aux applis installées. Ouvre-la depuis ton écran d’accueil, puis réessaie.'],
+};
+
+async function setNotices(on) {
+  if (!on) {
+    setOption({ notif: false });
+    return stopNotices();
+  }
+  const got = await askNotices();
+  if (got === 'ok') {
+    setOption({ notif: true });
+    toast({ icon: 'bell', text: 'Rappels activés. Éveil te dira ce qu’il te reste à faire.' });
+  } else toast({ icon: 'bell', title: BLOCKED[got][0], text: BLOCKED[got][1], stay: 7000 });
+}
 
 export function SettingsSheet({ s }) {
   const [wipe, setWipe] = useState(false);
@@ -53,8 +72,20 @@ export function SettingsSheet({ s }) {
       <${Switch} label="Sons" on=${s.set.sound} onChange=${(sound) => { setOption({ sound }); if (sound) play('done'); }} />
       ${'vibrate' in navigator && html`<${Switch} label="Vibrations" on=${s.set.vib} onChange=${(vib) => { setOption({ vib }); if (vib) play('tap'); }} />`}
 
-      <h3>Rappel quotidien</h3>
-      <p class="hint">Le rappel passe par l’agenda de ton téléphone : il sonnera même si Éveil est fermé.</p>
+      <${Field} label="Couleur du Système" hint="Chaque rang en débloque une nouvelle.">
+        <div class="auras" role="group" aria-label="Couleur du Système">
+          ${Object.entries(AURAS).map(([id, a]) => {
+            const open = auraOpen(s, id);
+            return html`<button type="button" key=${id} data-aura=${id} disabled=${!open} aria-pressed=${s.set.aura === id} onClick=${() => { setOption({ aura: id }); play('tap'); }}>
+              <i aria-hidden="true">${!open && html`<${Icon} name="lock" size=${15} />`}</i><span>${a.name}</span>${!open && html`<small>rang ${a.rank}</small>`}
+            </button>`;
+          })}
+        </div>
+      <//>
+
+      <h3>Rappels</h3>
+      ${!isApple() && html`<${Switch} label="Notifications d’Éveil" hint="Le nombre de quêtes qu’il te reste. Android choisit l’heure, environ une fois par jour, jamais la nuit." on=${s.set.notif} onChange=${setNotices} />`}
+      <p class="hint gap">Pour une heure précise, passe par l’agenda de ton téléphone : il sonne même si Éveil est fermé.</p>
       <div class="inline">
         <label for="s-time">Heure</label>
         <input id="s-time" type="time" value=${s.set.remind} onChange=${(e) => e.currentTarget.value && setOption({ remind: e.currentTarget.value })} />
@@ -160,10 +191,20 @@ export const RulesSheet = () => html`
     <h3>Perdre des PV</h3>
     <p>Une journée entièrement ratée coûte 40 PV, partagés entre tes défis du jour. Un défi de la semaine raté coûte 10 PV, un défi du mois 15, un défi de l’année 25. Un défi commencé fait moins mal, et un défi tout juste créé ne coûte rien.</p>
     <p>À 0 PV, tu ne perds pas de niveau : une quête de rattrapage te relève avec la moitié de tes PV.</p>
-    <h3>Le rapport du matin</h3>
-    <p>Tu as oublié de cocher hier soir ? Le lendemain, le Système te laisse rattraper l’oubli avant de compter les PV. C’est aussi là que se valident les défis de sommeil.</p>
+    <h3>Un oubli</h3>
+    <p>Tu n’as pas coché hier soir ? Le lendemain, le rapport du matin te laisse rattraper l’oubli avant de compter les PV. C’est aussi là que se valident les défis de sommeil. Plus tard, ouvre le défi et touche un des sept derniers jours : l’XP et les PV perdus te sont rendus.</p>
+    <h3>Le boss de la semaine</h3>
+    <p>Sa vie dépend de ta semaine prévue : tiens environ trois défis sur quatre et il tombe. Les défis de la stat qu’il craint comptent double, les quêtes secondaires et l’humeur l’atteignent aussi. Vaincu, il laisse 60 XP, de l’or et sa relique. S’il s’échappe dimanche soir, tu ne perds rien.</p>
+    <h3>Les reliques</h3>
+    <p>Tu en portes une, puis deux au rang D et trois au rang C. Revaincre un boss renforce sa relique, jusqu’au niveau III.</p>
+    <h3>Les quêtes secondaires</h3>
+    <p>Pour ce qui ne se fait qu’une fois. Elles rapportent de 15 à 120 XP et ne coûtent jamais de PV, même en retard.</p>
+    <h3>Les malédictions</h3>
+    <p>Chaque jour sans craquer enlève un PV à la malédiction, et des paliers rapportent de l’XP. Un écart lui en rend trois et remet la série à zéro, mais tes jours tenus restent acquis. Pendant une envie, lance les cinq minutes : tenir rapporte 5 XP, trois fois par jour au plus.</p>
+    <h3>Les campagnes</h3>
+    <p>Une étape dure sept jours. À 60 % de réussite, tu passes à la suivante ; en dessous, tu la refais sans rien perdre. À la fin, ses défis restent chez toi.</p>
     <h3>Le journal d’humeur</h3>
-    <p>Noter sa journée rapporte 10 XP en Sagesse, que l’humeur soit bonne ou mauvaise. À partir de 10 jours, le Bilan compare tes journées et montre ce qui te fait du bien. Personne d’autre que toi ne peut le lire.</p>
+    <p>Noter sa journée rapporte 10 XP en Sagesse, que l’humeur soit bonne ou mauvaise. À partir de 10 jours, le Bilan compare tes journées et tes mesures, et montre ce qui te fait du bien. Personne d’autre que toi ne peut le lire.</p>
     <h3>La série</h3>
     <p>Chaque journée parfaite d’affilée ajoute 1 % d’XP. Un bouclier protège ta série une fois, tout seul.</p>
     <h3>Les étages d’un objectif</h3>

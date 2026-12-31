@@ -1,7 +1,8 @@
-// Onglet Objectifs : les buts de long terme, présentés comme des donjons à quatre étages.
+// Onglet Objectifs : les buts de long terme, présentés comme des donjons à quatre étages,
+// puis ce qu'on veut arrêter et les programmes guidés.
 
 import { GOAL_IDEAS } from '../data/library.js';
-import { addDays, daysBetween, fullDay, midDay, shortDay } from '../engine/dates.js';
+import { addDays, fullDay, midDay, shortDay } from '../engine/dates.js';
 import * as E from '../engine/engine.js';
 import { goalPace, goalPct } from '../engine/queries.js';
 import { DIFFS, FLOORS, GOAL_XP } from '../engine/rules.js';
@@ -9,8 +10,10 @@ import { play } from '../fx.js';
 import { html } from '../html.js';
 import { useRef, useState } from '../lib/preact.js';
 import { act } from '../store.js';
+import { CampaignNow, CampaignPicks } from './campaigns.js';
 import { Icon } from './icons.js';
-import { Bar, Empty, Fen, Field, nf, percent, plural, Seg, Sheet, Stat, StatPicker, toNumber } from './kit.js';
+import { Bar, Curve, Empty, Fen, Field, nf, percent, plural, Seg, Sheet, Stat, StatPicker, toNumber } from './kit.js';
+import { Quits } from './quits.js';
 import { closeSheet, openSheet, present, toast } from './stage.js';
 
 const MARKS = FLOORS.slice(0, -1).map((f) => f.at);
@@ -30,10 +33,12 @@ const Pace = ({ g, today }) => {
 /* ---------------------------------------------------------------- l'écran */
 
 export function Goals({ s, today }) {
-  const open = s.goals.filter((g) => !g.done);
-  const closed = s.goals.filter((g) => g.done).sort((a, b) => b.done - a.done);
+  const mine = s.goals.filter((g) => g.kind !== 'quit');
+  const open = mine.filter((g) => !g.done);
+  const closed = mine.filter((g) => g.done).sort((a, b) => b.done - a.done);
   return html`
     <h1 class="sr">Objectifs</h1>
+    <${CampaignNow} s=${s} today=${today} />
     <${Fen} title="Objectifs">
       <p class="fen-sub"><span>${open.length ? plural(open.length, 'donjon en cours', 'donjons en cours') : 'Tes projets de long terme'}</span></p>
       ${open.length > 0 && html`<ul class="rows">${open.map((g) => html`<${GoalRow} key=${g.id} g=${g} today=${today} />`)}</ul>`}
@@ -63,6 +68,8 @@ export function Goals({ s, today }) {
         )}
       </ul>
     </details>`}
+    <${Quits} s=${s} today=${today} />
+    <${CampaignPicks} s=${s} />
   `;
 }
 
@@ -183,7 +190,7 @@ export function GoalSheet({ id, s, today }) {
         )}
       </ul>`}
 
-      <${Curve} g=${g} />
+      ${g.hist.length > 2 && html`<h3>Progression</h3><${Curve} pts=${g.hist} unit=${g.unit} />`}
 
       ${g.kind === 'count' &&
       !g.done &&
@@ -208,35 +215,6 @@ function PaceText({ g, pace }) {
   return html`<p class=${`stakes ${pace.state === 'ok' ? 'ok' : 'risk'}`}>
     ${pace.state === 'ok' ? 'Tu es dans les temps' : `En retard : tu devrais être à ${percent(pace.ideal)}`}, échéance le ${fullDay(g.due)}.${todo}
   </p>`;
-}
-
-/** Courbe de progression : une seule série, le titre dit ce qu'elle montre. */
-function Curve({ g }) {
-  const pts = g.hist;
-  if (pts.length < 3) return null;
-  const W = 320;
-  const H = 96;
-  const pad = { l: 4, r: 46, t: 12, b: 20 };
-  const span = Math.max(1, daysBetween(pts[0][0], pts[pts.length - 1][0]));
-  const vals = pts.map((p) => p[1]);
-  const lo = Math.min(...vals);
-  const hi = Math.max(...vals);
-  const x = (d) => pad.l + ((W - pad.l - pad.r) * daysBetween(pts[0][0], d)) / span;
-  const y = (v) => pad.t + (H - pad.t - pad.b) * (1 - (hi === lo ? 0.5 : (v - lo) / (hi - lo)));
-  const line = pts.map(([d, v], i) => `${i ? 'L' : 'M'}${x(d).toFixed(1)} ${y(v).toFixed(1)}`).join('');
-  const [ld, lv] = pts[pts.length - 1];
-  return html`
-    <h3>Progression</h3>
-    <svg class="curve" viewBox=${`0 0 ${W} ${H}`} role="img" aria-label=${`De ${nf(vals[0])} à ${nf(lv)} ${g.unit}`}>
-      <path class="grid" d=${`M${pad.l} ${H - pad.b}H${W - pad.r}`} />
-      <path class="area" d=${`${line}V${H - pad.b}H${x(pts[0][0])}Z`} />
-      <path class="line" d=${line} />
-      <circle cx=${x(ld)} cy=${y(lv)} r="4.5" />
-      <text x=${x(ld) + 9} y=${y(lv) + 4}>${nf(lv)}</text>
-      <text class="dim" x=${pad.l} y=${H - 5}>${shortDay(pts[0][0])}</text>
-      <text class="dim" x=${x(ld)} y=${H - 5} text-anchor="end">${shortDay(ld)}</text>
-    </svg>
-  `;
 }
 
 /* ------------------------------------------------------------ formulaire */

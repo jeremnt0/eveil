@@ -1,26 +1,33 @@
 // Point d'entrée : charge la partie, affiche l'écran courant, installe le mode hors ligne.
 
-import { pendingReport, startDay } from './engine/engine.js';
+import { bossOf } from './data/bosses.js';
+import { bossNow, needsStart, NEWS, pendingReport, startDay } from './engine/engine.js';
 import { liveStreak, pointsLeft, questsFor } from './engine/queries.js';
 import { titleOf } from './engine/achievements.js';
 import { levelNeed, levelOf, levelTotal, maxHp, rankOf } from './engine/rules.js';
 import { html } from './html.js';
 import { render, useEffect, useLayoutEffect, useRef, useState } from './lib/preact.js';
-import { watchInstall } from './phone.js';
+import { leaveNote, watchInstall } from './phone.js';
 import { act, clock, getState, load, useGame } from './store.js';
+import { BossSheet, RelicsSheet } from './ui/boss.js';
+import { CampaignSheet, CampaignsSheet } from './ui/campaigns.js';
 import { GoalForm, Goals, GoalSheet } from './ui/goals.js';
 import { Icon } from './ui/icons.js';
 import { Bar, nf } from './ui/kit.js';
+import { MeasureForm, MeasureSheet } from './ui/measures.js';
 import { Onboarding } from './ui/onboarding.js';
 import { Library, QuestForm } from './ui/quest-form.js';
 import { Quests, QuestSheet } from './ui/quests.js';
+import { QuitForm, QuitSheet } from './ui/quits.js';
+import { WeeksSheet } from './ui/recap.js';
 import { Review } from './ui/review.js';
 import { closeDays, Report, Scene } from './ui/scenes.js';
 import { MoodListSheet, MoodSheet } from './ui/mood.js';
 import { InstallSheet, RulesSheet, SettingsSheet, StorageSheet } from './ui/settings.js';
 import { RewardSheet, Shop } from './ui/shop.js';
 import { AchievementsSheet, Badge, StatSheet, Status, TitlesSheet } from './ui/status.js';
-import { dismiss, go, openSheet, refresh, toast, useStage, watchTabs } from './ui/stage.js';
+import { dismiss, go, openSheet, refresh, scene, toast, useStage, watchTabs } from './ui/stage.js';
+import { finishTimer, TimerBar, TimerSheet } from './ui/timer.js';
 
 const VIEWS = {
   quetes: { name: 'Quêtes', icon: 'quests', view: Quests },
@@ -38,6 +45,16 @@ const SHEETS = {
   'goal-form': GoalForm,
   mood: MoodSheet,
   'mood-list': MoodListSheet,
+  boss: BossSheet,
+  relics: RelicsSheet,
+  quit: QuitSheet,
+  'quit-form': QuitForm,
+  campaigns: CampaignsSheet,
+  campaign: CampaignSheet,
+  measure: MeasureSheet,
+  'measure-form': MeasureForm,
+  weeks: WeeksSheet,
+  timer: TimerSheet,
   stat: StatSheet,
   titles: TitlesSheet,
   achievements: AchievementsSheet,
@@ -91,12 +108,20 @@ const Nav = ({ tab, dots }) => html`
   </nav>
 `;
 
-/** `layer` change quand un panneau s'ouvre : les notifications repassent alors au-dessus. */
+/**
+ * Les notifications ont leur propre coin de page, déplacé dans la fenêtre ouverte : tant qu'elle est là,
+ * le navigateur rend inerte tout ce qui est en dehors, et « Annuler » ne répondrait plus.
+ */
+const dock = document.createElement('div');
+
+/** `layer` change quand une fenêtre s'ouvre ou se ferme : les notifications la suivent. */
 function Toasts({ list, layer, top }) {
   const ref = useRef(null);
   const any = list.length > 0;
   useEffect(() => {
     const el = ref.current;
+    const host = [...document.querySelectorAll('dialog[open]')].at(-1) || document.body;
+    if (dock.parentNode !== host) host.append(dock);
     if (!el.showPopover) return;
     if (el.matches(':popover-open')) el.hidePopover();
     if (any) el.showPopover();
@@ -124,23 +149,38 @@ function App() {
   const g = useGame();
   const ui = useStage();
   const { s, today } = g;
-  const late = s.ready && today > s.lastDay;
+  // Une séance de chrono en cours finit avant de tourner la page du jour.
+  const turned = s.ready && today > s.lastDay;
+  const late = turned && !s.timer;
   const report = late ? pendingReport(s, today) : null;
   const ask = !!report?.items.length;
 
   // Nouvelle journée : on règle les précédentes, sauf s'il y a un oubli à proposer d'abord.
   useEffect(() => {
     if (!s.ready) return;
-    if (late && !ask) closeDays();
-    else if (!late && s.bonus?.day !== today) act((d, t) => void startDay(d, t));
-  }, [s.ready, late, ask, today, s.bonus?.day]);
+    if (turned && s.timer && !s.timer.since) finishTimer(false); // en pause depuis hier
+    else if (late && !ask) closeDays();
+    else if (!turned && needsStart(s, today)) act((d, t) => void startDay(d, t));
+  }, [s.ready, turned, late, ask, today, s.bonus?.day, s.boss?.week]);
 
-  // Pastille sur l'icône de l'appli : défis du jour restants.
+  // Une partie d'avant la mise à jour découvre ce qui a changé, une seule fois.
+  useEffect(() => {
+    if (s.ready && !turned && s.news < NEWS) scene({ type: 'news' });
+  }, [s.ready, turned]);
+
+  // La couleur choisie dans les Réglages.
+  useLayoutEffect(() => void (document.documentElement.dataset.aura = s.set.aura), [s.set.aura]);
+
+  // Pastille sur l'icône de l'appli, et mot laissé aux rappels : défis du jour restants.
   const day = s.ready ? questsFor(s, 'day', today) : null;
   const todo = day ? day.due.length - day.done : 0;
   useEffect(() => {
     (todo ? navigator.setAppBadge?.(todo) : navigator.clearAppBadge?.())?.catch?.(() => {});
   }, [todo]);
+  const foe = s.ready && bossNow(s, today);
+  useEffect(() => {
+    if (s.ready && s.set.notif) leaveNote({ day: today, left: todo, dayStart: s.set.dayStart, foe: foe?.hp > 0 ? `${bossOf(foe.id).name} a encore ${foe.hp} PV.` : '' });
+  }, [s.ready, s.set.notif, s.set.dayStart, today, todo, foe?.id, foe?.hp]);
 
   const Sheet = ui.sheet && SHEETS[ui.sheet.name];
   const panel = Sheet && html`<${Sheet} key=${ui.sheet.id} ...${g} ...${ui.sheet.props} />`;
@@ -148,10 +188,12 @@ function App() {
   const layer = `${ui.sheet?.id}/${ask}/${ui.scenes.length}`;
   const covered = !!ui.sheet || ask || ui.scenes.length > 0;
 
+  useLayoutEffect(() => render(html`<${Toasts} list=${ui.toasts} layer=${layer} top=${covered} />`, dock));
+
   // Fin de l'éveil : on arrive en haut de la page des quêtes, sans la voir défiler.
   useLayoutEffect(() => scrollTo(0, 0), [s.ready]);
 
-  if (!s.ready) return html`<${Onboarding} ...${g} />${panel}<${Toasts} list=${ui.toasts} layer=${layer} top=${covered} />`;
+  if (!s.ready) return html`<${Onboarding} ...${g} />${panel}`;
 
   const View = VIEWS[ui.tab].view;
   return html`
@@ -161,10 +203,10 @@ function App() {
         <${Nav} tab=${ui.tab} dots=${{ statut: pointsLeft(s) > 0 }} />
       </div>
       <main id="main"><${View} key=${ui.tab} ...${g} /></main>
+      <${TimerBar} s=${s} open=${ui.sheet?.name === 'timer'} />
     </div>
     ${panel}
-    ${ask ? html`<${Report} key=${today} s=${s} today=${today} report=${report} />` : ui.scenes[0] && html`<${Scene} key=${JSON.stringify(ui.scenes[0])} data=${ui.scenes[0]} s=${s} />`}
-    <${Toasts} list=${ui.toasts} layer=${layer} top=${covered} />
+    ${ask ? html`<${Report} key=${today} s=${s} today=${today} report=${report} />` : ui.scenes[0] && html`<${Scene} key=${JSON.stringify(ui.scenes[0])} data=${ui.scenes[0]} s=${s} today=${today} />`}
   `;
 }
 

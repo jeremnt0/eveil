@@ -1,7 +1,7 @@
 // Lectures seules : tout ce qui se déduit de la partie, sans jamais la modifier.
 
 import { addDays, daysBetween, dow, periodKey, periodRange, shiftPeriod } from './dates.js';
-import { ELIXIR_MULT, levelOf, passives, POINTS_PER_LEVEL, STAT_IDS } from './rules.js';
+import { ELIXIR_MULT, levelOf, passives, POINTS_PER_LEVEL, QUIT_STEPS, STAT_IDS } from './rules.js';
 
 /* ------------------------------------------------------------- quels défis */
 
@@ -30,6 +30,21 @@ export function questsFor(s, cad, today) {
     off: s.quests.filter((q) => q.cad === cad && q.off),
     // défis quotidiens actifs mais pas prévus ce jour de la semaine
     rest: s.quests.filter((q) => q.cad === cad && !q.off && q.start <= today && !dueIn(q, cad, key)),
+  };
+}
+
+/* -------------------------------------------------- quêtes secondaires */
+
+export const doneDay = (s, q) => recOf(s, q, 'once')?.day || null;
+
+/** À faire une seule fois : les plus pressées d'abord, puis celles réglées aujourd'hui. */
+export function sideQuests(s, today) {
+  const all = s.quests.filter((q) => q.cad === 'once');
+  const open = all.filter((q) => !isDone(s, q, 'once'));
+  const rank = (q) => q.due || '9999';
+  return {
+    open: open.sort((a, b) => (rank(a) < rank(b) ? -1 : rank(a) > rank(b) ? 1 : 0)),
+    done: all.filter((q) => doneDay(s, q) === today),
   };
 }
 
@@ -75,10 +90,11 @@ export const perfectDays = (s, today) =>
 /** +1 % d'XP par journée parfaite d'affilée, plafonné par la Discipline. */
 export const streakBonus = (s, day) => Math.min(passives(s).streakCap, 0.01 * streakAt(s, addDays(day, -1)));
 
-/** Tout ce qui multiplie l'XP ce jour-là, hors coup critique. */
-export function xpFactor(s, day) {
-  let f = 1 + passives(s).xp + streakBonus(s, day);
-  if (s.elixir === day) f *= ELIXIR_MULT;
+/** Tout ce qui multiplie l'XP ce jour-là, hors coup critique. `kind` : « bonus » ou « side ». */
+export function xpFactor(s, day, kind) {
+  const p = passives(s);
+  let f = 1 + p.xp + streakBonus(s, day) + (p[kind] || 0);
+  if (s.elixir === day) f *= ELIXIR_MULT + p.elixir;
   if (s.ko) f *= 0.5;
   return f;
 }
@@ -86,6 +102,7 @@ export function xpFactor(s, day) {
 /* ------------------------------------------------------ suivi d'un défi */
 
 export function questStreak(s, q, today) {
+  if (q.cad === 'once') return 0;
   const recs = s.rec[q.id] || {};
   const now = periodKey(q.cad, today);
   let n = recs[now]?.done ? 1 : 0;
@@ -150,6 +167,14 @@ export function goalPace(g, today) {
   }
   return { left, ideal, state, need };
 }
+
+/* ----------------------------------------------------------- malédictions */
+
+/** Jours tenus d'affilée. Le jour d'un écart, on repart demain. */
+export const quitRun = (g, today) => Math.max(0, daysBetween(g.since, today));
+export const quitBest = (g, today) => Math.max(g.best || 0, quitRun(g, today));
+export const quitSteps = (g) => QUIT_STEPS.filter(([day]) => day <= g.target);
+export const quitNext = (g) => quitSteps(g).find(([day]) => !g.paid[day]) || null;
 
 /* ------------------------------------------------------- journal d'humeur */
 
