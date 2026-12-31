@@ -181,12 +181,14 @@ function offline() {
   };
   navigator.serviceWorker.register('./sw.js').then((reg) => {
     if (!reg) return;
+    const follow = (w) => w?.addEventListener('statechange', () => w.state === 'installed' && navigator.serviceWorker.controller && offer(w));
     if (reg.waiting && !fresh) offer(reg.waiting);
-    reg.addEventListener('updatefound', () => {
-      const w = reg.installing;
-      w?.addEventListener('statechange', () => w.state === 'installed' && navigator.serviceWorker.controller && offer(w));
-    });
-    document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && reg.update().catch(() => {}));
+    follow(reg.installing); // l'installation a pu commencer avant qu'on écoute
+    reg.addEventListener('updatefound', () => follow(reg.installing));
+    // Laissé à lui-même, le navigateur peut attendre longtemps avant de chercher une nouvelle version.
+    const check = () => document.visibilityState === 'visible' && reg.update().catch(() => {});
+    if (!fresh) check();
+    document.addEventListener('visibilitychange', check);
   }, () => {});
   let reloaded = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {

@@ -1,6 +1,6 @@
 // Mode hors ligne : tous les fichiers de l'appli sont gardés sur le téléphone.
 // VERSION et FILES sont écrits par « npm run version-app », ne pas les modifier à la main.
-const VERSION = '9f0bc76354';
+const VERSION = '36dd5f5bbc';
 const FILES = [
   './',
   'css/style.css',
