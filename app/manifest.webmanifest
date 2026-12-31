@@ -1,0 +1,29 @@
+{
+  "name": "Éveil",
+  "short_name": "Éveil",
+  "description": "Tes défis et tes objectifs, comme dans un jeu de rôle : XP, niveaux, stats et rangs.",
+  "lang": "fr",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#040813",
+  "theme_color": "#08142e",
+  "categories": ["lifestyle", "productivity", "health"],
+  "icons": [
+    { "src": "icons/icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icone-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icone-pleine-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "captures/quetes.jpg", "sizes": "780x1688", "type": "image/jpeg", "form_factor": "narrow", "label": "Tes quêtes du jour" },
+    { "src": "captures/statut.jpg", "sizes": "780x1688", "type": "image/jpeg", "form_factor": "narrow", "label": "Ta fiche de personnage" },
+    { "src": "captures/objectifs.jpg", "sizes": "780x1688", "type": "image/jpeg", "form_factor": "narrow", "label": "Tes objectifs" },
+    { "src": "captures/bilan.jpg", "sizes": "780x1688", "type": "image/jpeg", "form_factor": "narrow", "label": "Ton bilan" }
+  ],
+  "shortcuts": [
+    { "name": "Mon statut", "url": "./#statut", "icons": [{ "src": "icons/icone-192.png", "sizes": "192x192" }] },
+    { "name": "Mes objectifs", "url": "./#objectifs", "icons": [{ "src": "icons/icone-192.png", "sizes": "192x192" }] }
+  ]
+}

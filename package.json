@@ -1,0 +1,12 @@
+{
+  "name": "eveil",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Éveil : défis et objectifs personnels, en façon de jeu de rôle.",
+  "scripts": {
+    "start": "node outils/serveur.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "version-app": "node outils/version.mjs"
+  }
+}

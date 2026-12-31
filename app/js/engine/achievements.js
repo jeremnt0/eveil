@@ -1,0 +1,97 @@
+// Succès : chacun donne de l'or, certains débloquent un titre à afficher sous ton nom.
+
+import { bestStreak, perfectDays } from './queries.js';
+import { DOMAINS, levelOf, RANKS, STAT_IDS, STATS, statValue } from './rules.js';
+
+const done = (n) => (c) => [c.done, n];
+const streak = (n) => (c) => [c.streak, n];
+const level = (n) => (c) => [c.level, n];
+const top = (n) => (c) => [c.top, n];
+const count = (key, n) => (c) => [c.count[key] || 0, n];
+
+/** @type {{id: string, name: string, desc: string, gold: number, title?: string, get: (c: any) => number[]}[]} */
+export const ACHIEVEMENTS = [
+  { id: 'q1', name: 'Premier pas', desc: 'Réussir un premier défi', gold: 20, title: 'Âme éveillée', get: done(1) },
+  { id: 'q10', name: 'Échauffement', desc: 'Réussir 10 défis', gold: 30, get: done(10) },
+  { id: 'q50', name: 'En rythme', desc: 'Réussir 50 défis', gold: 60, get: done(50) },
+  { id: 'q100', name: 'La centaine', desc: 'Réussir 100 défis', gold: 100, title: 'Cœur vaillant', get: done(100) },
+  { id: 'q500', name: 'Machine de guerre', desc: 'Réussir 500 défis', gold: 250, title: 'Force tranquille', get: done(500) },
+  { id: 'q1000', name: 'Le millier', desc: 'Réussir 1 000 défis', gold: 500, title: 'Légende vivante', get: done(1000) },
+
+  { id: 'p1', name: 'Journée parfaite', desc: 'Réussir tous les défis d’une journée', gold: 30, get: (c) => [c.perfect, 1] },
+  { id: 's3', name: 'Étincelle', desc: 'Enchaîner 3 journées parfaites', gold: 40, get: streak(3) },
+  { id: 's7', name: 'Semaine sans faute', desc: 'Enchaîner 7 journées parfaites', gold: 80, title: 'Flamme constante', get: streak(7) },
+  { id: 's21', name: 'Habitude ancrée', desc: 'Enchaîner 21 journées parfaites', gold: 150, title: 'Volonté de fer', get: streak(21) },
+  { id: 's50', name: 'Rien ne m’arrête', desc: 'Enchaîner 50 journées parfaites', gold: 300, title: 'Esprit inébranlable', get: streak(50) },
+  { id: 's100', name: 'Cent jours', desc: 'Enchaîner 100 journées parfaites', gold: 600, title: 'Force de la nature', get: streak(100) },
+
+  { id: 'w10', name: 'Dix à la semaine', desc: 'Réussir 10 défis hebdomadaires', gold: 80, get: count('week', 10) },
+  { id: 'm6', name: 'Vision longue', desc: 'Réussir 6 défis mensuels', gold: 120, get: count('month', 6) },
+  { id: 'y1', name: 'Serment tenu', desc: 'Réussir un défi annuel', gold: 300, title: 'Maîtrise du temps', get: count('year', 1) },
+
+  { id: 'l5', name: 'Montée en puissance', desc: 'Atteindre le niveau 5', gold: 40, get: level(5) },
+  { id: 'rD', name: 'Rang D', desc: 'Atteindre le niveau 10', gold: 80, title: 'Recrue prometteuse', get: level(RANKS[1].from) },
+  { id: 'rC', name: 'Rang C', desc: 'Atteindre le niveau 20', gold: 150, title: 'Fine lame', get: level(RANKS[2].from) },
+  { id: 'rB', name: 'Rang B', desc: 'Atteindre le niveau 30', gold: 250, title: 'Élite', get: level(RANKS[3].from) },
+  { id: 'rA', name: 'Rang A', desc: 'Atteindre le niveau 40', gold: 400, title: 'Terreur des donjons', get: level(RANKS[4].from) },
+  { id: 'rS', name: 'Rang S', desc: 'Atteindre le niveau 50', gold: 1000, title: 'Puissance souveraine', get: level(RANKS[5].from) },
+
+  { id: 't25', name: 'Spécialité', desc: 'Porter une stat à 25', gold: 60, get: top(25) },
+  { id: 't50', name: 'Maîtrise', desc: 'Porter une stat à 50', gold: 150, title: 'Talent rare', get: top(50) },
+  { id: 't100', name: 'Au sommet', desc: 'Porter une stat à 100', gold: 400, title: 'Prodige', get: top(100) },
+  { id: 'bal', name: 'Équilibre', desc: 'Porter les 8 stats à 15', gold: 100, title: 'Équilibre parfait', get: (c) => [c.low, 15] },
+  { id: 'all4', name: 'Sur tous les fronts', desc: 'Réussir un défi dans les 4 domaines le même jour', gold: 60, get: count('all4', 1) },
+
+  { id: 'g1', name: 'Premier donjon', desc: 'Terminer un objectif', gold: 80, get: count('goal', 1) },
+  { id: 'g5', name: 'Cinq donjons', desc: 'Terminer 5 objectifs', gold: 200, title: 'Fléau des donjons', get: count('goal', 5) },
+  { id: 'g12', name: 'Un an de conquêtes', desc: 'Terminer 12 objectifs', gold: 500, title: 'Conquête éternelle', get: count('goal', 12) },
+
+  { id: 'b5', name: 'Curiosité', desc: 'Réussir 5 quêtes surprises', gold: 40, get: count('bonus', 5) },
+  { id: 'b30', name: 'Goût du risque', desc: 'Réussir 30 quêtes surprises', gold: 150, title: 'Tête brûlée', get: count('bonus', 30) },
+  { id: 'e10', name: 'Avant tout le monde', desc: 'Réussir 10 défis avant 8 h du matin', gold: 60, title: 'Première lueur', get: count('early', 10) },
+  { id: 'ny', name: 'Bonne résolution', desc: 'Réussir un défi un 1er janvier', gold: 50, title: 'Nouveau départ', get: count('ny', 1) },
+  { id: 'ko', name: 'Renaissance', desc: 'Se relever après être tombé à 0 PV', gold: 50, title: 'Phénix', get: count('ko', 1) },
+  { id: 'buy', name: 'Bien mérité', desc: 'S’offrir une première récompense', gold: 10, get: count('buy', 1) },
+  { id: 'au1', name: 'Coffre plein', desc: 'Gagner 1 000 pièces d’or au total', gold: 50, get: count('gold', 1000) },
+  { id: 'au10', name: 'Trésor royal', desc: 'Gagner 10 000 pièces d’or au total', gold: 300, title: 'Mains d’or', get: count('gold', 10000) },
+];
+
+export const achievement = (id) => ACHIEVEMENTS.find((a) => a.id === id);
+
+export const titleOf = (s) => (s.title && s.ach[s.title] && achievement(s.title)?.title) || null;
+
+export function context(s, today) {
+  const values = STAT_IDS.map((id) => statValue(s, id));
+  return {
+    done: s.count.done,
+    count: s.count,
+    perfect: perfectDays(s, today),
+    streak: bestStreak(s, today),
+    level: levelOf(s.xp),
+    top: Math.max(...values),
+    low: Math.min(...values),
+  };
+}
+
+/** Les 4 domaines ont-ils tous reçu de l'XP ce jour-là ? */
+export function allDomains(s, day) {
+  const sx = s.days[day]?.sx || {};
+  const hit = new Set(STAT_IDS.filter((id) => sx[id] > 0).map((id) => STATS[id].dom));
+  return hit.size === Object.keys(DOMAINS).length;
+}
+
+/** Débloque ce qui doit l'être et renvoie les nouveaux succès. */
+export function unlock(s, t) {
+  const c = context(s, t.today);
+  const fresh = ACHIEVEMENTS.filter((a) => {
+    if (s.ach[a.id]) return false;
+    const [n, goal] = a.get(c);
+    return n >= goal;
+  });
+  for (const a of fresh) {
+    s.ach[a.id] = t.now;
+    s.gold += a.gold;
+    if (a.title && !s.title) s.title = a.id;
+  }
+  return fresh;
+}
