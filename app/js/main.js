@@ -5,7 +5,7 @@ import { liveStreak, pointsLeft, questsFor } from './engine/queries.js';
 import { titleOf } from './engine/achievements.js';
 import { levelNeed, levelOf, levelTotal, maxHp, rankOf } from './engine/rules.js';
 import { html } from './html.js';
-import { render, useEffect, useRef, useState } from './lib/preact.js';
+import { render, useEffect, useLayoutEffect, useRef, useState } from './lib/preact.js';
 import { watchInstall } from './phone.js';
 import { act, load, useGame } from './store.js';
 import { GoalForm, Goals, GoalSheet } from './ui/goals.js';
@@ -145,8 +145,8 @@ function App() {
   const layer = `${ui.sheet?.id}/${ask}/${ui.scenes.length}`;
   const covered = !!ui.sheet || ask || ui.scenes.length > 0;
 
-  // Fin de l'éveil : on arrive en haut de la page des quêtes.
-  useEffect(() => scrollTo(0, 0), [s.ready]);
+  // Fin de l'éveil : on arrive en haut de la page des quêtes, sans la voir défiler.
+  useLayoutEffect(() => scrollTo(0, 0), [s.ready]);
 
   if (!s.ready) return html`<${Onboarding} ...${g} />${panel}<${Toasts} list=${ui.toasts} layer=${layer} top=${covered} />`;
 
