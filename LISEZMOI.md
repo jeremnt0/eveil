@@ -8,6 +8,8 @@ Elle s'installe sur le téléphone, marche sans connexion, et ta progression res
 
 ![Les écrans Quêtes, Statut, Objectifs et Bilan](apercu.jpg)
 
+![Le journal d'humeur : noter sa journée, voir ce qui fait du bien, relire](apercu-journal.jpg)
+
 ## L'essayer sur le PC
 
 ```
